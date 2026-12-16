@@ -35,7 +35,51 @@ bun run build      # gera dist/sefaz-db-mcp.exe
 
 1. Copie `connections.example.json` para `connections.json` e `.env.example` para `.env`, ambos ao lado do `.exe` (os dois são ignorados pelo git).
 2. Preencha o `.env` ou defina as mesmas variáveis como envs de usuário do Windows.
-3. Registre no cliente MCP, por exemplo no Claude Code: `claude mcp add sefaz-db -- C:/sefaz-db-mcp/sefaz-db-mcp.exe`
+3. Registre no cliente MCP (abaixo).
+
+## Cliente MCP
+
+As envs podem vir de três lugares: do `.env` ao lado do `.exe`, das envs de usuário do Windows ou do bloco `env` do cliente MCP. Este último vence os outros dois. Senhas ficam melhor no `.env` ou nas envs de usuário do que no JSON do cliente.
+
+**Claude Code** (vale para todos os projetos do usuário):
+
+```powershell
+claude mcp add sefaz-db --scope user -- C:\sefaz-db-mcp\sefaz-db-mcp.exe
+
+# com envs passadas pelo cliente:
+claude mcp add sefaz-db --scope user -e MCP_ENV_FILE=C:/sefaz-db-mcp/.env -e MCP_LOG_FILE=C:/sefaz-db-mcp/logs/mcp.log -- C:\sefaz-db-mcp\sefaz-db-mcp.exe
+```
+
+Ou, só para um projeto, um `.mcp.json` na raiz dele:
+
+```json
+{
+  "mcpServers": {
+    "sefaz-db": {
+      "command": "C:/sefaz-db-mcp/sefaz-db-mcp.exe",
+      "env": { "MCP_ENV_FILE": "C:/sefaz-db-mcp/.env" }
+    }
+  }
+}
+```
+
+**Claude Desktop**: em `%APPDATA%\Claude\claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "sefaz-db": {
+      "command": "C:/sefaz-db-mcp/sefaz-db-mcp.exe",
+      "env": {
+        "MCP_ENV_FILE": "C:/sefaz-db-mcp/.env",
+        "MCP_LOG_FILE": "C:/sefaz-db-mcp/logs/mcp.log"
+      }
+    }
+  }
+}
+```
+
+Use `/` nos caminhos dentro do JSON (ou `\\`). Depois de mudar a config, reinicie o cliente. Para conferir, peça "lista as conexões" (tool `list_connections`).
 
 ## Configuração
 
@@ -49,7 +93,7 @@ Nada de host, porta, usuário ou limite fica fixo: o `connections.example.json` 
 | Credenciais | `passwordEnv` e `userEnv` por conexão; `defaults.userEnv` como padrão; `user` literal vence |
 | Padrões | `MCP_DEFAULT_MAXROWS`, `_QUERYTIMEOUTMS`, `_READONLY`, `_POOLMIN`, `_POOLMAX` (sem env: 1000, 30000, true, 0, 4) |
 | Sobrescrever um campo de uma conexão | `MCP_<CONEXAO>_<CAMPO>`, ex.: `MCP_DATALAKE_MAXROWS=5000` |
-| Arquivo `.env` | `MCP_ENV_FILE`; senão `.env` ao lado do `.exe`. Prioridade: processo > envs de usuário do Windows > `.env` |
+| Arquivo `.env` | `MCP_ENV_FILE`; senão `.env` ao lado do `.exe`. Aceita `${VAR}` (do próprio arquivo ou do ambiente; aspas simples = literal). Prioridade: processo > envs de usuário do Windows > `.env` |
 | Log | `MCP_LOG_LEVEL` (debug, info, warn, error), `MCP_LOG_FILE`, `MCP_LOG_SQL=false` para não gravar o SQL |
 
 ## Segurança

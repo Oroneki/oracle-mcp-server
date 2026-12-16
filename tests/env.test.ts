@@ -15,3 +15,10 @@ test('parseDotenv: comentários, export, aspas e # dentro de aspas', () => {
   const text = '# comentário\nA=1\nexport B = dois # nota\nC="com # dentro"\nD=\'x y\'\n\nlixo sem igual\n';
   expect(parseDotenv(text)).toEqual({ A: '1', B: 'dois', C: 'com # dentro', D: 'x y' });
 });
+
+test('parseDotenv expande ${VAR} do próprio arquivo e do ambiente; aspas simples ficam literais', () => {
+  const text = 'BASE=C:/sefaz\nLOG=${BASE}/logs\nHOME_LOG="${USERPROFILE}/x"\nLIT=\'${BASE}\'\nNADA=${NAO_EXISTE}\n';
+  expect(parseDotenv(text, { USERPROFILE: 'C:/Users/p' })).toEqual({
+    BASE: 'C:/sefaz', LOG: 'C:/sefaz/logs', HOME_LOG: 'C:/Users/p/x', LIT: '${BASE}', NADA: '${NAO_EXISTE}',
+  });
+});
