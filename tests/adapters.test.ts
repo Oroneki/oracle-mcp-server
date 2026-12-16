@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { ClickHouseAdapter } from '../src/adapters/outbound/clickhouse/clickhouse.adapter.ts';
 import { OracleAdapter } from '../src/adapters/outbound/oracle/oracle.adapter.ts';
-import { redact, splitTable } from '../src/adapters/outbound/shared.ts';
+import { redact } from '../src/adapters/outbound/shared/redact.ts';
+import { splitTable } from '../src/adapters/outbound/shared/split-table.ts';
 import { SqlAdapter } from '../src/adapters/outbound/sql/sql.adapter.ts';
 
 const options = { maxRows: 10, timeoutMs: 5000, readOnly: true };

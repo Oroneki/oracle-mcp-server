@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
-import { parseConnectionsFile, resolveConnections } from '../src/config/connections.ts';
-import { parseDotenv } from '../src/config/env.ts';
+import { parseConnectionsFile } from '../src/config/connections/load.ts';
+import { resolveConnections } from '../src/config/connections/resolve.ts';
+import { parseDotenv } from '../src/config/env/dotenv.ts';
 
 const lookupOf = (env: Record<string, string>) => (k: string) => env[k];
 const raw = () => ({

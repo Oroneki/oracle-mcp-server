@@ -1,20 +1,6 @@
-import type { ConnectionInfo } from '../domain/types.ts';
+import type { Connection } from '../domain/connection.ts';
+import { assertReadOnly } from '../domain/read-only.ts';
 import type { DatabasePort } from '../ports/database.port.ts';
-
-export interface Connection {
-  info: ConnectionInfo;
-  create: () => DatabasePort; // lazy: só conecta no primeiro uso
-}
-
-const TOKENS = /'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\//g;
-const READ_ONLY_START = /^(select|with|show|describe|desc|explain)\b/i;
-
-/** 1ª barreira (o adapter ainda força leitura no banco): uma instrução só, começando com palavra de leitura. */
-export function assertReadOnly(sql: string): void {
-  const clean = sql.replace(TOKENS, (t) => (t.startsWith("'") || t.startsWith('"') ? "''" : ' ')).trim().replace(/;\s*$/, '');
-  if (clean.includes(';')) throw new Error('Envie uma instrução por chamada');
-  if (!READ_ONLY_START.test(clean)) throw new Error('Conexão somente leitura: use SELECT, WITH, SHOW, DESCRIBE ou EXPLAIN');
-}
 
 export class DatabaseService {
   private readonly open = new Map<string, DatabasePort>();

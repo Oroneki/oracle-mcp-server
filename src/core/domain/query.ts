@@ -9,10 +9,3 @@ export interface QueryOptions {
   timeoutMs: number;
   readOnly: boolean;
 }
-
-export interface ConnectionInfo {
-  name: string;
-  type: string;
-  readOnly: boolean;
-  missing: string[]; // envs de credencial ausentes
-}

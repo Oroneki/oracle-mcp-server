@@ -1,9 +1,10 @@
 import oracledb from 'oracledb';
-import type { QueryOptions, QueryResult } from '../../../core/domain/types.ts';
+import type { QueryResult } from '../../../core/domain/query.ts';
 import type { DatabasePort } from '../../../core/ports/database.port.ts';
-import { redact, splitTable } from '../shared.ts';
-
-export interface OracleConfig { connectString: string; user: string; password: string; pool: { min: number; max: number }; options: QueryOptions }
+import { redact } from '../shared/redact.ts';
+import { splitTable } from '../shared/split-table.ts';
+import type { OracleConfig } from './oracle.config.ts';
+import { DESCRIBE_TABLE, LIST_TABLES } from './oracle.queries.ts';
 
 oracledb.fetchAsString = [oracledb.CLOB];
 
@@ -14,16 +15,11 @@ export class OracleAdapter implements DatabasePort {
   constructor(private readonly config: OracleConfig) {}
 
   query = (sql: string) => this.run(sql);
-
-  listTables = (schema?: string) => this.run(
-    `select owner, object_name as table_name, object_type from all_objects
-      where object_type in ('TABLE', 'VIEW') and owner = nvl(upper(:s), user) order by object_name`, { s: schema ?? null });
+  listTables = (schema?: string) => this.run(LIST_TABLES, { s: schema ?? null });
 
   describeTable(table: string) {
     const [owner, name] = splitTable(table);
-    return this.run(
-      `select column_name, data_type, data_length, data_precision, data_scale, nullable from all_tab_columns
-        where owner = nvl(upper(:o), user) and table_name in (:t, upper(:t)) order by column_id`, { o: owner ?? null, t: name });
+    return this.run(DESCRIBE_TABLE, { o: owner ?? null, t: name });
   }
 
   async close() {
@@ -46,7 +42,8 @@ export class OracleAdapter implements DatabasePort {
       }
     } catch (e) {
       if (this.pool && /NJS-5|ORA-12/.test((e as Error).message)) this.pool = undefined; // falha de rede/listener: recria o pool na próxima
-      throw new Error(redact((e as Error).message, [login.connectString, login.password, login.connectString.replace(/^.*@/, '').split(/[:/]/)[0]]));
+      const host = login.connectString.replace(/^.*@/, '').split(/[:/]/)[0];
+      throw new Error(redact((e as Error).message, [login.connectString, login.password, host]));
     }
   }
 }

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { assertReadOnly, DatabaseService } from '../src/core/services/database.service.ts';
+import { assertReadOnly } from '../src/core/domain/read-only.ts';
+import { DatabaseService } from '../src/core/services/database.service.ts';
 
 const result = { columns: [], rows: [] };
 const fake = { query: async (sql: string) => ({ columns: ['sql'], rows: [{ sql }] }), listTables: async () => result, describeTable: async () => result, close: async () => {} };

@@ -1,9 +1,10 @@
 import { ClickHouseLogLevel, createClient, type ClickHouseClient } from '@clickhouse/client';
-import type { QueryOptions, QueryResult } from '../../../core/domain/types.ts';
+import type { QueryResult } from '../../../core/domain/query.ts';
 import type { DatabasePort } from '../../../core/ports/database.port.ts';
-import { redact, splitTable } from '../shared.ts';
-
-export interface ClickHouseConfig { url: string; username: string; password: string; pool: { max: number }; options: QueryOptions }
+import { redact } from '../shared/redact.ts';
+import { splitTable } from '../shared/split-table.ts';
+import type { ClickHouseConfig } from './clickhouse.config.ts';
+import { DESCRIBE_TABLE, LIST_TABLES } from './clickhouse.queries.ts';
 
 export class ClickHouseAdapter implements DatabasePort {
   private client?: ClickHouseClient;
@@ -11,16 +12,11 @@ export class ClickHouseAdapter implements DatabasePort {
   constructor(private readonly config: ClickHouseConfig) {}
 
   query = (sql: string) => this.run(sql);
-
-  listTables = (schema?: string) => this.run(
-    `SELECT database, name AS table_name, engine FROM system.tables
-      WHERE database = if({db:String} = '', currentDatabase(), {db:String}) ORDER BY name`, { db: schema ?? '' });
+  listTables = (schema?: string) => this.run(LIST_TABLES, { db: schema ?? '' });
 
   describeTable(table: string) {
     const [db, name] = splitTable(table);
-    return this.run(
-      `SELECT name, type, default_kind, default_expression, comment FROM system.columns
-        WHERE database = if({db:String} = '', currentDatabase(), {db:String}) AND table = {t:String} ORDER BY position`, { db: db ?? '', t: name });
+    return this.run(DESCRIBE_TABLE, { db: db ?? '', t: name });
   }
 
   async close() {

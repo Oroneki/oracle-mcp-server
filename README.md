@@ -4,19 +4,26 @@ Servidor MCP (stdio) para os bancos da SEFAZ (Oracle, ClickHouse, Postgres, MySQ
 
 ```
 src/
-  main.ts                     # composição: env + connections.json -> adapters -> MCP
-  log.ts                      # log JSON (stderr + arquivo), segredos mascarados
-  config/                     # env.ts (processo, registro do Windows, .env), connections.ts (schema + resolução)
-  core/                       # sem dependência de driver, MCP ou config
-    domain/  ports/  services/  # DatabasePort, DatabaseService, trava de só leitura
+  main.ts                         # só monta: config -> service -> servidor MCP
+  bootstrap/                      # load-config, adapter-factory, lifecycle (crash/encerramento)
+  shared/logger.ts                # log JSON (stderr + arquivo), segredos mascarados
+  config/
+    env/                          # load-env, dotenv, windows-registry, types (Env, Lookup)
+    connections/                  # schema (zod), load (arquivo + envs), resolve (defaults + credenciais)
+  core/                           # sem dependência de driver, MCP ou config
+    domain/                       # query, connection, read-only (trava de só leitura)
+    ports/database.port.ts
+    services/database.service.ts
   adapters/
-    inbound/mcp/              # tools: list_connections, query, list_tables, describe_table
-    outbound/oracle/          # oracledb (modo Thin)
-    outbound/clickhouse/      # @clickhouse/client
-    outbound/sql/             # Postgres e MySQL via Bun.SQL
+    inbound/mcp/                  # server, audit, tools/ (uma tool por arquivo + index)
+    outbound/
+      shared/                     # redact, split-table
+      oracle/                     # *.adapter, *.config, *.queries (oracledb, modo Thin)
+      clickhouse/                 # *.adapter, *.config, *.queries (@clickhouse/client)
+      sql/                        # *.adapter, *.config, *.dialects (Postgres e MySQL via Bun.SQL)
 ```
 
-Banco de tipo novo: crie `adapters/outbound/<banco>/` implementando `DatabasePort`, adicione o schema em `config/connections.ts` e o `case` em `createAdapter` no `main.ts`. Conexão nova de um tipo já suportado: só o `connections.json`.
+Banco de tipo novo: crie `adapters/outbound/<banco>/` implementando `DatabasePort`, adicione o schema em `config/connections/schema.ts` e o `case` em `bootstrap/adapter-factory.ts`. Tool nova: um `*.tool.ts` em `adapters/inbound/mcp/tools/` e uma linha no `index.ts`. Conexão nova de um tipo já suportado: só o `connections.json`.
 
 ## Uso
 
@@ -53,7 +60,7 @@ Nada de host, porta, usuário ou limite fica fixo: o `connections.example.json` 
 - Mesmo assim, prefira usuários de banco só de leitura.
 - **Timeout por consulta**: `callTimeout` no Oracle, `statement_timeout` no Postgres, `max_execution_time` no MySQL e no ClickHouse.
 - **Logs e erros** nunca mostram senha, host, URL ou string de conexão: os adapters filtram os erros, e o logger mascara esses valores de novo antes de escrever.
-- **Secret manager**: as credenciais passam por uma `Lookup` (`(chave) => valor`). Basta trocar a que é passada a `resolveConnections` em `main.ts`.
+- **Secret manager**: as credenciais passam por uma `Lookup` (`(chave) => valor`). Basta trocar a que é passada a `resolveConnections` em `bootstrap/load-config.ts`.
 
 ## Log
 

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addSecrets, configureLogger, log } from '../src/log.ts';
+import { addSecrets, configureLogger, log } from '../src/shared/logger.ts';
 
 test('log em arquivo: JSON por linha, nível mínimo e segredos mascarados', async () => {
   const file = join(tmpdir(), `mcp-log-${crypto.randomUUID()}`, 'app.log');

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { parseDotenv, parseRegQuery } from '../src/config/env.ts';
+import { parseDotenv } from '../src/config/env/dotenv.ts';
+import { parseRegQuery } from '../src/config/env/windows-registry.ts';
 
 test('parseRegQuery lê REG_SZ e expande REG_EXPAND_SZ', () => {
   const out = '\r\nHKEY_CURRENT_USER\\Environment\r\n    ORACLE_ARMA_PWD    REG_SZ    s3 cr3t\r\n    DEV_FOLDER    REG_EXPAND_SZ    %USERPROFILE%\\dev\r\n    VAZIA    REG_SZ    \r\n';
