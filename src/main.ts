@@ -11,7 +11,7 @@ const log = (msg: string) => console.error(`[sefaz-db-mcp] ${msg}`); // stdout �
 // Tipos de banco suportados. Conexão nova de um tipo daqui = só editar o connections.json.
 function createAdapter({ config: cfg, user = '', password = '' }: ResolvedConnection): DatabasePort {
   switch (cfg.type) {
-    case 'oracle': return new OracleAdapter({ connectString: cfg.connectString, user, password, libDir: env.ORACLE_LIB_DIR });
+    case 'oracle': return new OracleAdapter({ connectString: cfg.connectString, user, password });
     case 'clickhouse': return new ClickHouseAdapter({ url: cfg.url, username: user, password });
   }
 }
