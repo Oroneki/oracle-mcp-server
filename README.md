@@ -1,6 +1,6 @@
 # sefaz-db-mcp
 
-Servidor MCP (stdio) para os bancos da SEFAZ (Oracle, ClickHouse, Postgres, MySQL), em Bun, com arquitetura hexagonal e distribuído como um `.exe` único.
+Servidor MCP (stdio) único para os diversos bancos de dados (Oracle, ClickHouse, Postgres, MySQL), em Bun, com arquitetura hexagonal e distribuído como um `.exe` único.
 
 ```
 src/
