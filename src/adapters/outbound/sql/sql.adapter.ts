@@ -8,6 +8,10 @@ import { dialects } from './sql.dialects.ts';
 
 type Rows = Record<string, unknown>[];
 
+/** Bun.SQL devolve os nomes das colunas no resultado, mesmo sem linhas; o fallback cobre versões sem `columns`. */
+export const columnsOf = (rows: Rows & { columns?: { name: string }[] | null }) =>
+  rows.columns?.map((c) => c.name) ?? Object.keys(rows[0] ?? {});
+
 /** Postgres e MySQL pelo Bun.SQL nativo (sem dependência extra). */
 export class SqlAdapter implements DatabasePort {
   private sql?: SQL;
@@ -39,8 +43,8 @@ export class SqlAdapter implements DatabasePort {
         for (const stmt of this.dialect.start(readOnly, timeoutMs)) await db.unsafe(stmt);
         const rows = await fn(db);
         await db.unsafe(readOnly ? 'rollback' : 'commit');
-        // shortcut: busca tudo e corta em maxRows; usar cursor se aparecer consulta enorme. Sem linhas = sem nomes de coluna.
-        return { columns: Object.keys(rows[0] ?? {}), rows: [...rows].slice(0, maxRows) };
+        // shortcut: busca tudo e corta em maxRows; Bun.SQL não lê em partes, usar DECLARE CURSOR (só Postgres) se aparecer consulta enorme.
+        return { columns: columnsOf(rows), rows: [...rows].slice(0, maxRows) };
       } catch (e) {
         await db.unsafe('rollback').catch(() => {});
         throw e;

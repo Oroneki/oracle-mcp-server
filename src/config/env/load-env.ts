@@ -15,5 +15,5 @@ export async function loadEnv(): Promise<Env> {
     if (base.MCP_ENV_FILE) throw new Error(`MCP_ENV_FILE não encontrado: ${path}`);
     return base;
   }
-  return { ...parseDotenv(await file.text()), ...base };
+  return { ...parseDotenv(await file.text(), base), ...base };
 }

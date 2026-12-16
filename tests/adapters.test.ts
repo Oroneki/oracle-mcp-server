@@ -33,3 +33,9 @@ for (const [name, run] of cases) {
     expect(e.message).not.toContain('127.0.0.1');
   }, 30_000);
 }
+
+test('columnsOf usa os metadados do Bun.SQL e cai para as chaves da 1ª linha', async () => {
+  const { columnsOf } = await import('../src/adapters/outbound/sql/sql.adapter.ts');
+  expect(columnsOf(Object.assign([], { columns: [{ name: 'id' }, { name: 'nome' }] }))).toEqual(['id', 'nome']);
+  expect(columnsOf([{ a: 1, b: 2 }])).toEqual(['a', 'b']);
+});
