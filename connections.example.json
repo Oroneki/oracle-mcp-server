@@ -1,0 +1,14 @@
+{
+  "defaults": { "userEnv": "ORACLE_USERNAME" },
+  "connections": {
+    "arma":           { "type": "oracle", "connectString": "arma.exemplo.local:1521/ARMA", "passwordEnv": "ORACLE_ARMA_PWD" },
+    "armahomo":       { "type": "oracle", "connectString": "armahomo.exemplo.local:1521/ARMAHOMO", "passwordEnv": "ORACLE_ARMAHOMO_PWD" },
+    "armadev":        { "type": "oracle", "connectString": "armadev.exemplo.local:1521/ARMADEV", "passwordEnv": "ORACLE_ARMADEV_PWD" },
+    "armahomoantigo": { "type": "oracle", "connectString": "armahomoantigo.exemplo.local:1521/ARMAHOMO", "passwordEnv": "ORACLE_ARMAHOMOANTIGO_PWD" },
+    "cent":           { "type": "oracle", "connectString": "cent.exemplo.local:1521/CENT", "passwordEnv": "ORACLE_CENT_PWD" },
+    "centhomo":       { "type": "oracle", "connectString": "centhomo.exemplo.local:1521/CENTHOMO", "passwordEnv": "ORACLE_CENTHOMO_PWD" },
+    "viva":           { "type": "oracle", "connectString": "viva.exemplo.local:1521/VIVA", "passwordEnv": "ORACLE_VIVA_PWD" },
+    "datalake":       { "type": "oracle", "connectString": "datalake.exemplo.local:1521/DATALAKE", "passwordEnv": "ORACLE_DATALAKE_PWD" },
+    "clickhouse":     { "type": "clickhouse", "url": "http://clickhouse.exemplo.local:8123", "user": "leitor", "passwordEnv": "CLICKHOUSE_PWD" }
+  }
+}

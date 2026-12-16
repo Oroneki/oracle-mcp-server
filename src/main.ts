@@ -1,24 +1,38 @@
 import { ClickHouseAdapter } from './adapters/outbound/clickhouse/clickhouse.adapter.ts';
 import { OracleAdapter } from './adapters/outbound/oracle/oracle.adapter.ts';
 import { startMcpServer } from './adapters/inbound/mcp/server.ts';
-import { loadConnections, type ConnectionConfig } from './config/connections.ts';
-import { loadEnv, missingKnownEnvs, type Env } from './config/env.ts';
+import { findConnectionsFile, parseConnectionsFile, resolveConnections, type ResolvedConnection } from './config/connections.ts';
+import { loadEnv } from './config/env.ts';
+import type { DatabasePort } from './core/ports/database.port.ts';
 import { DatabaseService, type Connection } from './core/services/database.service.ts';
 
-function toConnection(name: string, cfg: ConnectionConfig, env: Env): Connection {
-  const need = cfg.type === 'oracle' ? [cfg.userEnv, cfg.passwordEnv] : [cfg.passwordEnv];
-  const get = (k: string) => env[k] ?? '';
-  return {
-    info: { name, type: cfg.type, missing: need.filter((k) => !env[k]) },
-    create: () => cfg.type === 'oracle'
-      ? new OracleAdapter({ connectString: cfg.connectString, user: get(cfg.userEnv), password: get(cfg.passwordEnv), libDir: env.ORACLE_LIB_DIR })
-      : new ClickHouseAdapter({ url: cfg.url, username: cfg.username, password: get(cfg.passwordEnv) }),
-  };
+const log = (msg: string) => console.error(`[sefaz-db-mcp] ${msg}`); // stdout é do protocolo MCP
+
+// Tipos de banco suportados. Conexão nova de um tipo daqui = só editar o connections.json.
+function createAdapter({ config: cfg, user = '', password = '' }: ResolvedConnection): DatabasePort {
+  switch (cfg.type) {
+    case 'oracle': return new OracleAdapter({ connectString: cfg.connectString, user, password, libDir: env.ORACLE_LIB_DIR });
+    case 'clickhouse': return new ClickHouseAdapter({ url: cfg.url, username: user, password });
+  }
 }
 
 const env = loadEnv();
-const missing = missingKnownEnvs(env);
-if (missing.length) console.error(`[sefaz-db-mcp] envs ausentes: ${missing.join(', ')}`); // stdout é do protocolo MCP
+const lookup = (k: string) => env[k];
 
-const configs = await loadConnections();
-await startMcpServer(new DatabaseService(new Map(Object.entries(configs).map(([n, c]) => [n, toConnection(n, c, env)]))));
+let resolved: ResolvedConnection[];
+try {
+  const path = await findConnectionsFile(lookup);
+  resolved = resolveConnections(parseConnectionsFile(await Bun.file(path).json(), lookup), lookup); // troque o 2º lookup por um secret manager
+  log(`config: ${path}`);
+} catch (e) {
+  log(`falha na configuração: ${(e as Error).message}`);
+  process.exit(1);
+}
+
+for (const c of resolved) log(`${c.name} (${c.config.type}) ${c.missing.length ? `indisponível, falta ${c.missing.join(', ')}` : 'ok'}`);
+
+const connections = new Map<string, Connection>(resolved.map((c) => [c.name, {
+  info: { name: c.name, type: c.config.type, missing: c.missing },
+  create: () => createAdapter(c),
+}]));
+await startMcpServer(new DatabaseService(connections));

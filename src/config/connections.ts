@@ -1,29 +1,65 @@
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
+import type { Lookup } from './env.ts';
 
-const OracleConnection = z.object({
-  type: z.literal('oracle'),
-  connectString: z.string(),
-  userEnv: z.string(),
+const Credentials = {
+  user: z.string().optional(), // usuário literal, vence userEnv
+  userEnv: z.string().optional(), // sobrescreve defaults.userEnv
   passwordEnv: z.string(),
-});
+};
 
-const ClickHouseConnection = z.object({
-  type: z.literal('clickhouse'),
-  url: z.string(),
-  username: z.string(),
-  passwordEnv: z.string(),
-});
+const Connection = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('oracle'), connectString: z.string(), ...Credentials }).strict(),
+  z.object({ type: z.literal('clickhouse'), url: z.url(), ...Credentials }).strict(),
+]);
 
-export const ConnectionsFile = z.record(z.string(), z.discriminatedUnion('type', [OracleConnection, ClickHouseConnection]));
-export type ConnectionConfig = z.infer<typeof ConnectionsFile>[string];
+export const ConnectionsFile = z.object({
+  defaults: z.object({ userEnv: z.string().optional() }).strict().optional(),
+  connections: z.record(z.string().regex(/^[a-z0-9_]+$/, 'use só a-z, 0-9 e _'), Connection)
+    .refine((c) => Object.keys(c).length > 0, 'declare ao menos uma conexão'),
+}).strict();
 
-/** connections.json ao lado do executável; em `bun run`, o da pasta atual. Só host/usuário/nome da env, nunca senha. */
-export async function loadConnections(): Promise<Record<string, ConnectionConfig>> {
+export type ConnectionsFile = z.infer<typeof ConnectionsFile>;
+export type ConnectionConfig = ConnectionsFile['connections'][string];
+
+export interface ResolvedConnection {
+  name: string;
+  config: ConnectionConfig;
+  user?: string;
+  password?: string;
+  missing: string[]; // nomes das envs ausentes, nunca valores
+}
+
+/** MCP_CONNECTIONS_FILE, senão ao lado do executável, senão na pasta atual (bun run). */
+export async function findConnectionsFile(env: Lookup): Promise<string> {
+  const explicit = env('MCP_CONNECTIONS_FILE');
+  if (explicit) return explicit;
   const candidates = [join(dirname(process.execPath), 'connections.json'), join(process.cwd(), 'connections.json')];
-  for (const path of candidates) {
-    const file = Bun.file(path);
-    if (await file.exists()) return ConnectionsFile.parse(await file.json());
+  for (const path of candidates) if (await Bun.file(path).exists()) return path;
+  throw new Error(`connections.json não encontrado (defina MCP_CONNECTIONS_FILE ou coloque em: ${candidates.join(', ')})`);
+}
+
+/** Lê o arquivo, aplica sobrescritas MCP_<CONEXAO>_<CAMPO> vindas do ambiente e valida tudo junto. */
+export function parseConnectionsFile(raw: unknown, env: Lookup): ConnectionsFile {
+  const conns = (raw as { connections?: Record<string, Record<string, unknown>> })?.connections ?? {};
+  for (const [name, conn] of Object.entries(conns)) {
+    for (const field of Object.keys(conn)) {
+      if (field === 'type') continue;
+      const v = env(`MCP_${name}_${field}`.toUpperCase());
+      if (v !== undefined) conn[field] = v;
+    }
   }
-  throw new Error(`connections.json não encontrado em: ${candidates.join(', ')}`);
+  const parsed = ConnectionsFile.safeParse(raw);
+  if (!parsed.success) throw new Error(`connections inválido:\n${z.prettifyError(parsed.error)}`);
+  return parsed.data;
+}
+
+export function resolveConnections(file: ConnectionsFile, secret: Lookup): ResolvedConnection[] {
+  return Object.entries(file.connections).map(([name, config]) => {
+    const userEnv = config.userEnv ?? file.defaults?.userEnv;
+    const user = config.user ?? (userEnv ? secret(userEnv) : undefined);
+    const password = secret(config.passwordEnv);
+    const missing = [user ? null : (userEnv ?? 'user'), password ? null : config.passwordEnv].filter((m): m is string => !!m);
+    return { name, config, user, password, missing };
+  });
 }
