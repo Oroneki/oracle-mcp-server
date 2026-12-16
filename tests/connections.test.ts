@@ -19,6 +19,17 @@ test('usuário padrão, sobrescrita por conexão e envs ausentes', () => {
   expect([ch!.user, ch!.missing]).toEqual(['leitor', []]);
 });
 
+test('maxRows/poolMax: padrão, defaults e por conexão', () => {
+  const r = raw() as any;
+  r.defaults.maxRows = 50;
+  r.connections.arma.maxRows = 5;
+  r.connections.arma.poolMax = 2;
+  const [arma, dl] = resolveConnections(parseConnectionsFile(r, lookupOf({})), lookupOf({}));
+  expect([arma!.maxRows, arma!.poolMax, dl!.maxRows, dl!.poolMax]).toEqual([5, 2, 50, 4]);
+  const [semDefaults] = resolveConnections(parseConnectionsFile({ connections: { a: raw().connections.arma } }, lookupOf({})), lookupOf({}));
+  expect([semDefaults!.maxRows, semDefaults!.poolMax]).toEqual([1000, 4]);
+});
+
 test('MCP_<CONEXAO>_<CAMPO> sobrescreve o arquivo', () => {
   const file = parseConnectionsFile(raw(), lookupOf({ MCP_ARMA_CONNECTSTRING: 'outro:1521/A' }));
   expect(file.connections.arma).toMatchObject({ connectString: 'outro:1521/A' });

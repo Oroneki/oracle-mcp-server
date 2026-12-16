@@ -31,6 +31,7 @@ bun run build      # gera dist/sefaz-db-mcp.exe
 | Caminho do arquivo | `MCP_CONNECTIONS_FILE`; senão ao lado do `.exe`; senão a pasta atual |
 | Credenciais | envs citadas no arquivo (`passwordEnv`, `userEnv`) |
 | Usuário | `user` literal > `userEnv` da conexão > `defaults.userEnv` |
+| Limites | `maxRows` (padrão 1000) e `poolMax` do Oracle (padrão 4) em `defaults`, sobrescrevíveis por conexão |
 | Sobrescrever um campo | `MCP_<CONEXAO>_<CAMPO>`, ex.: `MCP_ARMA_CONNECTSTRING` |
 
 - Só existem as conexões declaradas no arquivo. Uma conexão nova de um tipo já suportado não exige recompilar.

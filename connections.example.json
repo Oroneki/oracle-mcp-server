@@ -1,5 +1,5 @@
 {
-  "defaults": { "userEnv": "ORACLE_USERNAME" },
+  "defaults": { "userEnv": "ORACLE_USERNAME", "maxRows": 1000, "poolMax": 4 },
   "connections": {
     "arma":           { "type": "oracle", "connectString": "arma.exemplo.local:1521/ARMA", "passwordEnv": "ORACLE_ARMA_PWD" },
     "armahomo":       { "type": "oracle", "connectString": "armahomo.exemplo.local:1521/ARMAHOMO", "passwordEnv": "ORACLE_ARMAHOMO_PWD" },
@@ -8,7 +8,7 @@
     "cent":           { "type": "oracle", "connectString": "cent.exemplo.local:1521/CENT", "passwordEnv": "ORACLE_CENT_PWD" },
     "centhomo":       { "type": "oracle", "connectString": "centhomo.exemplo.local:1521/CENTHOMO", "passwordEnv": "ORACLE_CENTHOMO_PWD" },
     "viva":           { "type": "oracle", "connectString": "viva.exemplo.local:1521/VIVA", "passwordEnv": "ORACLE_VIVA_PWD" },
-    "datalake":       { "type": "oracle", "connectString": "datalake.exemplo.local:1521/DATALAKE", "passwordEnv": "ORACLE_DATALAKE_PWD" },
+    "datalake":       { "type": "oracle", "connectString": "datalake.exemplo.local:1521/DATALAKE", "passwordEnv": "ORACLE_DATALAKE_PWD", "maxRows": 5000 },
     "clickhouse":     { "type": "clickhouse", "url": "http://clickhouse.exemplo.local:8123", "user": "leitor", "passwordEnv": "CLICKHOUSE_PWD" }
   }
 }

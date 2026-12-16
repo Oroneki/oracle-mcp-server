@@ -9,10 +9,10 @@ import { DatabaseService, type Connection } from './core/services/database.servi
 const log = (msg: string) => console.error(`[sefaz-db-mcp] ${msg}`); // stdout é do protocolo MCP
 
 // Tipos de banco suportados. Conexão nova de um tipo daqui = só editar o connections.json.
-function createAdapter({ config: cfg, user = '', password = '' }: ResolvedConnection): DatabasePort {
+function createAdapter({ config: cfg, user = '', password = '', maxRows, poolMax }: ResolvedConnection): DatabasePort {
   switch (cfg.type) {
-    case 'oracle': return new OracleAdapter({ connectString: cfg.connectString, user, password });
-    case 'clickhouse': return new ClickHouseAdapter({ url: cfg.url, username: user, password });
+    case 'oracle': return new OracleAdapter({ connectString: cfg.connectString, user, password, maxRows, poolMax });
+    case 'clickhouse': return new ClickHouseAdapter({ url: cfg.url, username: user, password, maxRows });
   }
 }
 
