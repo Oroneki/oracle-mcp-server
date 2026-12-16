@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
+import { costWarnings } from '../src/core/domain/cost.ts';
 import { assertReadOnly } from '../src/core/domain/read-only.ts';
 import { DatabaseService } from '../src/core/services/database.service.ts';
 
 const result = { columns: [], rows: [] };
-const fake = { query: async (sql: string) => ({ columns: ['sql'], rows: [{ sql }] }), listTables: async () => result, describeTable: async () => result, close: async () => {} };
-const info = (name: string, readOnly = true, missing: string[] = []) => ({ name, type: 'fake', readOnly, missing });
+const plan = [{ table: 'app.notas', rows: 500_000, fullScan: true }, { table: 'app.uf', rows: 27, fullScan: false }];
+const fake = { query: async (sql: string) => ({ columns: ['sql'], rows: [{ sql }] }), explain: async () => plan, listTables: async () => result, describeTable: async () => result, close: async () => {} };
+const info = (name: string, readOnly = true, missing: string[] = [], warnRows = 0) => ({ name, type: 'fake', readOnly, missing, warnRows });
 
 test('service roteia pela conexão e cria o adapter uma vez só', async () => {
   let created = 0;
@@ -30,4 +32,23 @@ test('assertReadOnly', () => {
     expect(() => assertReadOnly(ok)).not.toThrow();
   for (const bad of ['delete from t', 'select 1; delete from t', 'select 1;drop table t;', '/* select */ drop table t', 'begin delete from t; end;', "update t set a = 'select'"])
     expect(() => assertReadOnly(bad)).toThrow();
+});
+
+test('EXPLAIN prévio avisa leitura grande sem bloquear; falha do explain não atrapalha', async () => {
+  const svc = new DatabaseService(new Map([
+    ['w', { info: info('w', true, [], 100_000), create: () => fake }],
+    ['off', { info: info('off'), create: () => fake }],
+    ['erro', { info: info('erro', true, [], 1), create: () => ({ ...fake, explain: async () => { throw new Error('sem PLAN_TABLE'); } }) }],
+  ]));
+  const r = await svc.query('w', '/* x */ select * from app.notas');
+  expect(r.warnings).toEqual(['Leitura completa de app.notas sem índice: ~500.000 linhas. Filtre por coluna indexada ou restrinja a consulta.']);
+  expect(r.rows).toEqual([{ sql: '/* x */ select * from app.notas' }]);
+  expect((await svc.query('w', 'show tables')).warnings).toBeUndefined(); // só SELECT/WITH passam pelo explain
+  expect((await svc.query('off', 'select 1')).warnings).toBeUndefined();
+  expect((await svc.query('erro', 'select 1')).warnings).toBeUndefined();
+});
+
+test('costWarnings: limite, índice e duplicatas', () => {
+  expect(costWarnings([{ table: 't', rows: 99, fullScan: true }], 100)).toEqual([]);
+  expect(costWarnings([{ table: 't', rows: 2000, fullScan: false }, { table: 't', rows: 2000, fullScan: false }], 100)).toEqual(['t: ~2.000 linhas estimadas na leitura.']);
 });

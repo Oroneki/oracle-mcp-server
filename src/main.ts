@@ -9,7 +9,7 @@ handleCrashes();
 const { resolved, logSql } = await loadConfig(pkg).catch(fatal('falha na configuração'));
 
 const service = new DatabaseService(new Map(resolved.map((c) => [c.name, {
-  info: { name: c.name, type: c.config.type, readOnly: c.options.readOnly, missing: c.missing },
+  info: { name: c.name, type: c.config.type, readOnly: c.options.readOnly, missing: c.missing, warnRows: c.warnRows },
   create: () => createAdapter(c),
 }])));
 

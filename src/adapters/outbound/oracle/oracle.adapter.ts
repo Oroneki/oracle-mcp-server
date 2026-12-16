@@ -1,10 +1,11 @@
 import oracledb from 'oracledb';
+import type { PlanStep } from '../../../core/domain/cost.ts';
 import type { QueryResult } from '../../../core/domain/query.ts';
 import type { DatabasePort } from '../../../core/ports/database.port.ts';
 import { redact } from '../shared/redact.ts';
 import { splitTable } from '../shared/split-table.ts';
 import type { OracleConfig } from './oracle.config.ts';
-import { DESCRIBE_TABLE, LIST_TABLES } from './oracle.queries.ts';
+import { DESCRIBE_TABLE, EXPLAIN_STEPS, LIST_TABLES } from './oracle.queries.ts';
 
 oracledb.fetchAsString = [oracledb.CLOB];
 
@@ -22,20 +23,35 @@ export class OracleAdapter implements DatabasePort {
     return this.run(DESCRIBE_TABLE, { o: owner ?? null, t: name });
   }
 
+  // fora da transação read only: o EXPLAIN PLAN grava na PLAN_TABLE (não executa a consulta); o rollback do fim apaga
+  explain = (sql: string) => this.withConn(false, async (conn) => {
+    const id = `mcp${Date.now()}`;
+    await conn.execute(`explain plan set statement_id = '${id}' for ${sql}`);
+    const r = await conn.execute<{ TBL: string; FULL_SCAN: number; N: number | null }>(EXPLAIN_STEPS, { id }, { outFormat: oracledb.OUT_FORMAT_OBJECT });
+    return (r.rows ?? []).map((s): PlanStep => ({ table: s.TBL, rows: s.N ?? 0, fullScan: s.FULL_SCAN === 1 }));
+  });
+
   async close() {
     if (this.pool) await (await this.pool).close(0);
   }
 
-  private async run(sql: string, binds: oracledb.BindParameters = {}): Promise<QueryResult> {
+  private run(sql: string, binds: oracledb.BindParameters = {}): Promise<QueryResult> {
+    const { maxRows, readOnly } = this.config.options;
+    return this.withConn(readOnly, async (conn) => {
+      const r = await conn.execute<Record<string, unknown>>(sql, binds, { outFormat: oracledb.OUT_FORMAT_OBJECT, maxRows });
+      return { columns: r.metaData?.map((m) => m.name) ?? [], rows: r.rows ?? [] };
+    });
+  }
+
+  private async withConn<T>(readOnly: boolean, fn: (conn: oracledb.Connection) => Promise<T>): Promise<T> {
     const { options, pool, ...login } = this.config;
     try {
       this.pool ??= oracledb.createPool({ ...login, poolMin: pool.min, poolMax: pool.max });
       const conn = await (await this.pool).getConnection();
       try {
         conn.callTimeout = options.timeoutMs;
-        if (options.readOnly) await conn.execute('set transaction read only'); // 2ª barreira: o banco recusa DML
-        const r = await conn.execute<Record<string, unknown>>(sql, binds, { outFormat: oracledb.OUT_FORMAT_OBJECT, maxRows: options.maxRows });
-        return { columns: r.metaData?.map((m) => m.name) ?? [], rows: r.rows ?? [] };
+        if (readOnly) await conn.execute('set transaction read only'); // 2ª barreira: o banco recusa DML
+        return await fn(conn);
       } finally {
         await conn.rollback().catch(() => {}); // encerra a transação read only; nada é gravado
         await conn.close();

@@ -1,4 +1,5 @@
 import { ClickHouseLogLevel, createClient, type ClickHouseClient } from '@clickhouse/client';
+import type { PlanStep } from '../../../core/domain/cost.ts';
 import type { QueryResult } from '../../../core/domain/query.ts';
 import type { DatabasePort } from '../../../core/ports/database.port.ts';
 import { redact } from '../shared/redact.ts';
@@ -18,6 +19,10 @@ export class ClickHouseAdapter implements DatabasePort {
     const [db, name] = splitTable(table);
     return this.run(DESCRIBE_TABLE, { db: db ?? '', t: name });
   }
+
+  // ESTIMATE: linhas que o ClickHouse vai ler depois de podar pela chave primária (não há índice clássico)
+  explain = async (sql: string) => (await this.run(`EXPLAIN ESTIMATE ${sql}`)).rows
+    .map((r): PlanStep => ({ table: `${r.database}.${r.table}`, rows: Number(r.rows), fullScan: false }));
 
   async close() {
     await this.client?.close();

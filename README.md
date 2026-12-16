@@ -91,7 +91,7 @@ Nada de host, porta, usuário ou limite fica fixo: o `connections.example.json` 
 | Caminho do arquivo | `MCP_CONNECTIONS_FILE`; senão ao lado do `.exe`; senão a pasta atual |
 | Valores do arquivo | `${VAR}` em qualquer texto; env ausente encerra o startup com o nome dela |
 | Credenciais | `passwordEnv` e `userEnv` por conexão; `defaults.userEnv` como padrão; `user` literal vence |
-| Padrões | `MCP_DEFAULT_MAXROWS`, `_QUERYTIMEOUTMS`, `_READONLY`, `_POOLMIN`, `_POOLMAX` (sem env: 1000, 30000, true, 0, 4) |
+| Padrões | `MCP_DEFAULT_MAXROWS`, `_QUERYTIMEOUTMS`, `_READONLY`, `_POOLMIN`, `_POOLMAX`, `_WARNROWS` (sem env: 1000, 30000, true, 0, 4, 100000) |
 | Sobrescrever um campo de uma conexão | `MCP_<CONEXAO>_<CAMPO>`, ex.: `MCP_DATALAKE_MAXROWS=5000` |
 | Arquivo `.env` | `MCP_ENV_FILE`; senão `.env` ao lado do `.exe`. Aceita `${VAR}` (do próprio arquivo ou do ambiente; aspas simples = literal). Prioridade: processo > envs de usuário do Windows > `.env` |
 | Log | `MCP_LOG_LEVEL` (debug, info, warn, error), `MCP_LOG_FILE`, `MCP_LOG_SQL=false` para não gravar o SQL |
@@ -103,6 +103,7 @@ Nada de host, porta, usuário ou limite fica fixo: o `connections.example.json` 
   2. O banco também recusa escrita: transação `read only` no Oracle, Postgres e MySQL, e `readonly=2` no ClickHouse.
 - Mesmo assim, prefira usuários de banco só de leitura.
 - **Timeout por consulta**: `callTimeout` no Oracle, `statement_timeout` no Postgres, `max_execution_time` no MySQL e no ClickHouse.
+- **Aviso de consulta custosa**: antes de cada SELECT/WITH o servidor roda o EXPLAIN do banco e devolve `warnings` junto com o resultado quando alguma tabela vai ler `warnRows` linhas ou mais. O aviso diz se a leitura é completa, sem índice. A consulta roda do mesmo jeito. O tamanho da tabela vem de `all_tables.num_rows` no Oracle, `pg_class.reltuples` no Postgres, `rows` do EXPLAIN no MySQL e `EXPLAIN ESTIMATE` no ClickHouse, então depende de estatísticas atualizadas. Se o EXPLAIN falhar (por exemplo, sem `PLAN_TABLE` no Oracle), a consulta segue sem aviso e o motivo fica no log em nível debug.
 - **Logs e erros** nunca mostram senha, host, URL ou string de conexão: os adapters filtram os erros, e o logger mascara esses valores de novo antes de escrever.
 - **Secret manager**: as credenciais passam por uma `Lookup` (`(chave) => valor`). Basta trocar a que é passada a `resolveConnections` em `bootstrap/load-config.ts`.
 
