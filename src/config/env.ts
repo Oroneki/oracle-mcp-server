@@ -1,17 +1,41 @@
+import { dirname, join } from 'node:path';
+
 export type Env = Record<string, string | undefined>;
-/** Busca um valor por chave. Hoje: env/registro. Amanhã: um secret manager com a mesma assinatura. */
+/** Busca um valor por chave. Hoje: env/registro/.env. Amanhã: um secret manager com a mesma assinatura. */
 export type Lookup = (key: string) => string | undefined;
 
-/** Ambiente do processo; o que faltar vem das envs de usuário do Windows (cliente MCP aberto antes da env ser criada). */
-export function loadEnv(): Env {
-  return { ...readUserRegistryEnv(), ...process.env };
+/**
+ * Prioridade: ambiente do processo > envs de usuário do Windows (cliente MCP aberto antes da env existir)
+ * > arquivo .env (MCP_ENV_FILE, senão ao lado do executável; em `bun run` o Bun já carrega o .env da pasta).
+ */
+export async function loadEnv(): Promise<Env> {
+  const base: Env = { ...readUserRegistryEnv(), ...process.env };
+  const path = base.MCP_ENV_FILE ?? join(dirname(process.execPath), '.env');
+  const file = Bun.file(path);
+  if (!(await file.exists())) {
+    if (base.MCP_ENV_FILE) throw new Error(`MCP_ENV_FILE não encontrado: ${path}`);
+    return base;
+  }
+  return { ...parseDotenv(await file.text()), ...base };
+}
+
+export function parseDotenv(text: string): Env {
+  const env: Env = {};
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:export\s+)?([\w.]+)\s*=\s*(.*?)\s*$/);
+    if (!m) continue;
+    const [, key, value] = m as unknown as [string, string, string];
+    const quoted = value.match(/^(['"])(.*)\1$/);
+    env[key] = quoted ? quoted[2] : value.replace(/\s+#.*$/, '');
+  }
+  return env;
 }
 
 function readUserRegistryEnv(): Env {
   if (process.platform !== 'win32') return {};
-  const r = Bun.spawnSync(['reg', 'query', 'HKCU\\Environment'], { stderr: 'ignore' });
+  // chcp 65001: faz o reg.exe escrever em UTF-8, senão valores com acento chegam trocados
+  const r = Bun.spawnSync(['cmd', '/d', '/c', 'chcp 65001 >nul & reg query HKCU\\Environment'], { stderr: 'ignore' });
   if (!r.success) return {};
-  // shortcut: stdout decodificado como UTF-8, valores com acento no codepage do console podem vir trocados; trocar por leitura via PowerShell se aparecer.
   return parseRegQuery(r.stdout.toString(), process.env);
 }
 

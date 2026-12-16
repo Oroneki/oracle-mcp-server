@@ -1,14 +1,16 @@
 {
-  "defaults": { "userEnv": "ORACLE_USERNAME", "maxRows": 1000, "poolMax": 4 },
+  "defaults": { "userEnv": "ORACLE_USERNAME" },
   "connections": {
-    "arma":           { "type": "oracle", "connectString": "arma.exemplo.local:1521/ARMA", "passwordEnv": "ORACLE_ARMA_PWD" },
-    "armahomo":       { "type": "oracle", "connectString": "armahomo.exemplo.local:1521/ARMAHOMO", "passwordEnv": "ORACLE_ARMAHOMO_PWD" },
-    "armadev":        { "type": "oracle", "connectString": "armadev.exemplo.local:1521/ARMADEV", "passwordEnv": "ORACLE_ARMADEV_PWD" },
-    "armahomoantigo": { "type": "oracle", "connectString": "armahomoantigo.exemplo.local:1521/ARMAHOMO", "passwordEnv": "ORACLE_ARMAHOMOANTIGO_PWD" },
-    "cent":           { "type": "oracle", "connectString": "cent.exemplo.local:1521/CENT", "passwordEnv": "ORACLE_CENT_PWD" },
-    "centhomo":       { "type": "oracle", "connectString": "centhomo.exemplo.local:1521/CENTHOMO", "passwordEnv": "ORACLE_CENTHOMO_PWD" },
-    "viva":           { "type": "oracle", "connectString": "viva.exemplo.local:1521/VIVA", "passwordEnv": "ORACLE_VIVA_PWD" },
-    "datalake":       { "type": "oracle", "connectString": "datalake.exemplo.local:1521/DATALAKE", "passwordEnv": "ORACLE_DATALAKE_PWD", "maxRows": 5000 },
-    "clickhouse":     { "type": "clickhouse", "url": "http://clickhouse.exemplo.local:8123", "user": "leitor", "passwordEnv": "CLICKHOUSE_PWD" }
+    "arma":           { "type": "oracle", "connectString": "${ORACLE_ARMA_CONNECT_STRING}", "passwordEnv": "ORACLE_ARMA_PWD" },
+    "armahomo":       { "type": "oracle", "connectString": "${ORACLE_ARMAHOMO_CONNECT_STRING}", "passwordEnv": "ORACLE_ARMAHOMO_PWD" },
+    "armadev":        { "type": "oracle", "connectString": "${ORACLE_ARMADEV_CONNECT_STRING}", "passwordEnv": "ORACLE_ARMADEV_PWD" },
+    "armahomoantigo": { "type": "oracle", "connectString": "${ORACLE_ARMAHOMOANTIGO_CONNECT_STRING}", "passwordEnv": "ORACLE_ARMAHOMOANTIGO_PWD" },
+    "cent":           { "type": "oracle", "connectString": "${ORACLE_CENT_CONNECT_STRING}", "passwordEnv": "ORACLE_CENT_PWD" },
+    "centhomo":       { "type": "oracle", "connectString": "${ORACLE_CENTHOMO_CONNECT_STRING}", "passwordEnv": "ORACLE_CENTHOMO_PWD" },
+    "viva":           { "type": "oracle", "connectString": "${ORACLE_VIVA_CONNECT_STRING}", "passwordEnv": "ORACLE_VIVA_PWD" },
+    "datalake":       { "type": "oracle", "connectString": "${ORACLE_DATALAKE_CONNECT_STRING}", "passwordEnv": "ORACLE_DATALAKE_PWD" },
+    "clickhouse":     { "type": "clickhouse", "url": "${CLICKHOUSE_URL}", "userEnv": "CLICKHOUSE_USER", "passwordEnv": "CLICKHOUSE_PWD" },
+    "citsmart":       { "type": "postgres", "host": "${CITSMART_POSTGRES_DB_IP}", "port": "${CITSMART_POSTGRES_DB_PORT}", "database": "${CITSMART_POSTGRES_DB_DATABASE}", "userEnv": "CITSMART_POSTGRES_DB_USER", "passwordEnv": "CITSMART_POSTGRES_DB_PASSWORD" },
+    "redmine":        { "type": "mysql", "host": "${REDMINE_MYSQL_DB_HOST}", "port": "${REDMINE_MYSQL_DB_PORT}", "database": "${REDMINE_MYSQL_DB_DATABASE}", "userEnv": "REDMINE_MYSQL_DB_USER", "passwordEnv": "REDMINE_MYSQL_DB_PASSWORD" }
   }
 }

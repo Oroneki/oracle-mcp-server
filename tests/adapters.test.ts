@@ -1,22 +1,34 @@
 import { expect, test } from 'bun:test';
 import { ClickHouseAdapter } from '../src/adapters/outbound/clickhouse/clickhouse.adapter.ts';
 import { OracleAdapter } from '../src/adapters/outbound/oracle/oracle.adapter.ts';
-import { redact } from '../src/adapters/outbound/redact.ts';
+import { redact, splitTable } from '../src/adapters/outbound/shared.ts';
+import { SqlAdapter } from '../src/adapters/outbound/sql/sql.adapter.ts';
+
+const options = { maxRows: 10, timeoutMs: 5000, readOnly: true };
+const pool = { min: 0, max: 1 };
 
 test('redact troca segredos por ***', () => {
   expect(redact('falha em db.local:1521/X senha s3cr3t', ['db.local:1521/X', 's3cr3t', undefined, 'ab'])).toBe('falha em *** senha ***');
 });
 
+test('splitTable separa schema.tabela', () => {
+  expect(splitTable('ARMA.PESSOA')).toEqual(['ARMA', 'PESSOA']);
+  expect(splitTable('pessoa')).toEqual([undefined, 'pessoa']);
+});
+
 const errorOf = (p: Promise<unknown>) => p.then(() => new Error('não falhou'), (e: Error) => e);
 
-test('erro de conexão Oracle chega sem o host', async () => {
-  const e = await errorOf(new OracleAdapter({ connectString: '127.0.0.1:1/NADA', user: 'u', password: 'p', maxRows: 10, poolMax: 1 }).query('select 1 from dual'));
-  expect(e.message).toMatch(/NJS-/);
-  expect(e.message).not.toContain('127.0.0.1');
-}, 30_000);
-
-test('erro de conexão ClickHouse chega sem o host', async () => {
-  const e = await errorOf(new ClickHouseAdapter({ url: 'http://127.0.0.1:1', username: 'u', password: 'p', maxRows: 10 }).query('select 1'));
-  expect(e.message).not.toBe('não falhou');
-  expect(e.message).not.toContain('127.0.0.1');
-}, 30_000);
+// Host inexistente: o erro precisa chegar sem 127.0.0.1
+const cases: [string, () => Promise<unknown>][] = [
+  ['oracle', () => new OracleAdapter({ connectString: '127.0.0.1:1/NADA', user: 'u', password: 'p', pool, options }).query('select 1 from dual')],
+  ['clickhouse', () => new ClickHouseAdapter({ url: 'http://127.0.0.1:1', username: 'u', password: 'p', pool, options }).query('select 1')],
+  ['postgres', () => new SqlAdapter({ adapter: 'postgres', host: '127.0.0.1', port: 1, database: 'd', username: 'u', password: 'p', pool, options }).query('select 1')],
+  ['mysql', () => new SqlAdapter({ adapter: 'mysql', host: '127.0.0.1', port: 1, database: 'd', username: 'u', password: 'p', pool, options }).query('select 1')],
+];
+for (const [name, run] of cases) {
+  test(`erro de conexão ${name} chega sem o host`, async () => {
+    const e = await errorOf(run());
+    expect(e.message).not.toBe('não falhou');
+    expect(e.message).not.toContain('127.0.0.1');
+  }, 30_000);
+}

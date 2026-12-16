@@ -1,19 +1,22 @@
 # sefaz-db-mcp
 
-Servidor MCP (stdio) para os bancos da SEFAZ, em Bun, com arquitetura hexagonal.
+Servidor MCP (stdio) para os bancos da SEFAZ (Oracle, ClickHouse, Postgres, MySQL), em Bun, com arquitetura hexagonal e distribuído como um `.exe` único.
 
 ```
 src/
   main.ts                     # composição: env + connections.json -> adapters -> MCP
-  config/                     # env.ts (process.env + registro do Windows), connections.ts
-  core/                       # sem dependência de driver nem de MCP
-    domain/  ports/  services/
+  log.ts                      # log JSON (stderr + arquivo), segredos mascarados
+  config/                     # env.ts (processo, registro do Windows, .env), connections.ts (schema + resolução)
+  core/                       # sem dependência de driver, MCP ou config
+    domain/  ports/  services/  # DatabasePort, DatabaseService, trava de só leitura
   adapters/
-    inbound/mcp/              # tools: list_connections, query
-    outbound/oracle|clickhouse/
+    inbound/mcp/              # tools: list_connections, query, list_tables, describe_table
+    outbound/oracle/          # oracledb (modo Thin)
+    outbound/clickhouse/      # @clickhouse/client
+    outbound/sql/             # Postgres e MySQL via Bun.SQL
 ```
 
-Banco novo: crie `adapters/outbound/<banco>/` implementando `DatabasePort`, adicione o tipo em `config/connections.ts` e em `toConnection` no `main.ts`.
+Banco de tipo novo: crie `adapters/outbound/<banco>/` implementando `DatabasePort`, adicione o schema em `config/connections.ts` e o `case` em `createAdapter` no `main.ts`. Conexão nova de um tipo já suportado: só o `connections.json`.
 
 ## Uso
 
@@ -23,19 +26,37 @@ bun test
 bun run build      # gera dist/sefaz-db-mcp.exe
 ```
 
+1. Copie `connections.example.json` para `connections.json` e `.env.example` para `.env`, ambos ao lado do `.exe` (os dois são ignorados pelo git).
+2. Preencha o `.env` ou defina as mesmas variáveis como envs de usuário do Windows.
+3. Registre no cliente MCP, por exemplo no Claude Code: `claude mcp add sefaz-db -- C:/sefaz-db-mcp/sefaz-db-mcp.exe`
+
 ## Configuração
+
+Nada de host, porta, usuário ou limite fica fixo: o `connections.example.json` só referencia envs (`${VAR}`) e o `.env.example` lista todas, com valores fictícios.
 
 | O quê | Onde |
 |---|---|
-| Topologia (host, serviço, URL, usuário não secreto) | `connections.json`: copie de `connections.example.json` (não versionado) |
+| Conexões autorizadas | `connections.json`: só existem as declaradas nele |
 | Caminho do arquivo | `MCP_CONNECTIONS_FILE`; senão ao lado do `.exe`; senão a pasta atual |
-| Credenciais | envs citadas no arquivo (`passwordEnv`, `userEnv`) |
-| Usuário | `user` literal > `userEnv` da conexão > `defaults.userEnv` |
-| Limites | `maxRows` (padrão 1000) e `poolMax` do Oracle (padrão 4) em `defaults`, sobrescrevíveis por conexão |
-| Sobrescrever um campo | `MCP_<CONEXAO>_<CAMPO>`, ex.: `MCP_ARMA_CONNECTSTRING` |
+| Valores do arquivo | `${VAR}` em qualquer texto; env ausente encerra o startup com o nome dela |
+| Credenciais | `passwordEnv` e `userEnv` por conexão; `defaults.userEnv` como padrão; `user` literal vence |
+| Padrões | `MCP_DEFAULT_MAXROWS`, `_QUERYTIMEOUTMS`, `_READONLY`, `_POOLMIN`, `_POOLMAX` (sem env: 1000, 30000, true, 0, 4) |
+| Sobrescrever um campo de uma conexão | `MCP_<CONEXAO>_<CAMPO>`, ex.: `MCP_DATALAKE_MAXROWS=5000` |
+| Arquivo `.env` | `MCP_ENV_FILE`; senão `.env` ao lado do `.exe`. Prioridade: processo > envs de usuário do Windows > `.env` |
+| Log | `MCP_LOG_LEVEL` (debug, info, warn, error), `MCP_LOG_FILE`, `MCP_LOG_SQL=false` para não gravar o SQL |
 
-- Só existem as conexões declaradas no arquivo. Uma conexão nova de um tipo já suportado não exige recompilar.
-- O startup valida tudo e encerra com erro se a config for inválida. Conexão sem credencial fica indisponível e o log diz qual env falta.
-- Logs mostram nome, tipo e envs ausentes, nunca senha nem string de conexão.
-- Envs são lidas do processo e, no Windows, do registro do usuário (`HKCU\Environment`) para o que faltar.
-- Secret manager: credenciais passam por uma `Lookup` (`(chave) => valor`). Basta trocar a que é passada a `resolveConnections` em `main.ts`.
+## Segurança
+
+- **Só leitura por padrão** (`readOnly: true`), em duas barreiras:
+  1. O core aceita uma instrução por chamada, começando com SELECT, WITH, SHOW, DESCRIBE ou EXPLAIN.
+  2. O banco também recusa escrita: transação `read only` no Oracle, Postgres e MySQL, e `readonly=2` no ClickHouse.
+- Mesmo assim, prefira usuários de banco só de leitura.
+- **Timeout por consulta**: `callTimeout` no Oracle, `statement_timeout` no Postgres, `max_execution_time` no MySQL e no ClickHouse.
+- **Logs e erros** nunca mostram senha, host, URL ou string de conexão: os adapters filtram os erros, e o logger mascara esses valores de novo antes de escrever.
+- **Secret manager**: as credenciais passam por uma `Lookup` (`(chave) => valor`). Basta trocar a que é passada a `resolveConnections` em `main.ts`.
+
+## Log
+
+Uma linha JSON por evento, no stderr (o stdout é do protocolo MCP) e, com `MCP_LOG_FILE`, também em arquivo. A gravação é síncrona, então a linha está no disco mesmo se o processo cair. Cada chamada de tool gera uma linha de auditoria com tool, conexão, SQL, duração, quantidade de linhas e erro. Também são registrados o startup, as conexões indisponíveis, exceções não tratadas e o encerramento.
+
+Veja o [TODO.md](TODO.md) para o que falta.

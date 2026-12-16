@@ -1,9 +1,9 @@
 import oracledb from 'oracledb';
-import type { QueryResult } from '../../../core/domain/types.ts';
+import type { QueryOptions, QueryResult } from '../../../core/domain/types.ts';
 import type { DatabasePort } from '../../../core/ports/database.port.ts';
-import { redact } from '../redact.ts';
+import { redact, splitTable } from '../shared.ts';
 
-export interface OracleConfig { connectString: string; user: string; password: string; maxRows: number; poolMax: number }
+export interface OracleConfig { connectString: string; user: string; password: string; pool: { min: number; max: number }; options: QueryOptions }
 
 oracledb.fetchAsString = [oracledb.CLOB];
 
@@ -13,24 +13,40 @@ export class OracleAdapter implements DatabasePort {
 
   constructor(private readonly config: OracleConfig) {}
 
-  async query(sql: string): Promise<QueryResult> {
-    try {
-      this.pool ??= oracledb.createPool({ connectString: this.config.connectString, user: this.config.user, password: this.config.password, poolMin: 0, poolMax: this.config.poolMax });
-      const conn = await (await this.pool).getConnection();
-      try {
-        const r = await conn.execute<Record<string, unknown>>(sql, [], { outFormat: oracledb.OUT_FORMAT_OBJECT, maxRows: this.config.maxRows });
-        return { columns: r.metaData?.map((m) => m.name) ?? [], rows: r.rows ?? [] };
-      } finally {
-        await conn.close();
-      }
-    } catch (e) {
-      if (this.pool && /NJS-5|ORA-12/.test((e as Error).message)) this.pool = undefined; // falha de rede/listener: recria o pool na próxima
-      const { connectString, password } = this.config;
-      throw new Error(redact((e as Error).message, [connectString, password, connectString.replace(/^.*@/, '').split(/[:/]/)[0]]));
-    }
+  query = (sql: string) => this.run(sql);
+
+  listTables = (schema?: string) => this.run(
+    `select owner, object_name as table_name, object_type from all_objects
+      where object_type in ('TABLE', 'VIEW') and owner = nvl(upper(:s), user) order by object_name`, { s: schema ?? null });
+
+  describeTable(table: string) {
+    const [owner, name] = splitTable(table);
+    return this.run(
+      `select column_name, data_type, data_length, data_precision, data_scale, nullable from all_tab_columns
+        where owner = nvl(upper(:o), user) and table_name in (:t, upper(:t)) order by column_id`, { o: owner ?? null, t: name });
   }
 
   async close() {
     if (this.pool) await (await this.pool).close(0);
+  }
+
+  private async run(sql: string, binds: oracledb.BindParameters = {}): Promise<QueryResult> {
+    const { options, pool, ...login } = this.config;
+    try {
+      this.pool ??= oracledb.createPool({ ...login, poolMin: pool.min, poolMax: pool.max });
+      const conn = await (await this.pool).getConnection();
+      try {
+        conn.callTimeout = options.timeoutMs;
+        if (options.readOnly) await conn.execute('set transaction read only'); // 2ª barreira: o banco recusa DML
+        const r = await conn.execute<Record<string, unknown>>(sql, binds, { outFormat: oracledb.OUT_FORMAT_OBJECT, maxRows: options.maxRows });
+        return { columns: r.metaData?.map((m) => m.name) ?? [], rows: r.rows ?? [] };
+      } finally {
+        await conn.rollback().catch(() => {}); // encerra a transação read only; nada é gravado
+        await conn.close();
+      }
+    } catch (e) {
+      if (this.pool && /NJS-5|ORA-12/.test((e as Error).message)) this.pool = undefined; // falha de rede/listener: recria o pool na próxima
+      throw new Error(redact((e as Error).message, [login.connectString, login.password, login.connectString.replace(/^.*@/, '').split(/[:/]/)[0]]));
+    }
   }
 }
