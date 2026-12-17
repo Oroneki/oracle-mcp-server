@@ -34,6 +34,7 @@ export const DefaultsSchema = z.object({
 }).strict();
 
 export const ConnectionsFileSchema = z.object({
+  '$schema': z.string().optional(),
   defaults: DefaultsSchema.prefault({}),
   connections: z.record(
     z.string().regex(/^[a-z0-9_]+$/, 'use só a-z, 0-9 e _'),
