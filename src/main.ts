@@ -10,7 +10,7 @@ const { resolved, logSql, oracleLibDir } = await loadConfig(pkg).catch(fatal('fa
 await initDrivers(resolved, { oracleLibDir });
 
 const service = new DatabaseService(new Map(resolved.map((c) => [c.name, {
-  info: { name: c.name, type: c.config.type, readOnly: c.options.readOnly, missing: c.missing },
+  info: { name: c.name, type: c.config.type, readOnly: c.options.readOnly, missing: c.missing, confirmRows: c.confirmRows },
   create: () => createAdapter(c),
 }])));
 

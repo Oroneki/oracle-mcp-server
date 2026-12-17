@@ -21,30 +21,36 @@ export class SqlAdapter implements DatabasePort {
     this.dialect = dialects[config.adapter];
   }
 
-  query = (text: string) => this.run((db) => db.unsafe(text));
-  listTables = (schema?: string) => this.run((db) => db.unsafe(this.dialect.listTables, [schema ?? null]));
+  query = (text: string) => this.rows((db) => db.unsafe(text));
+  explain = (text: string) => this.run((db) => this.dialect.explain(db, text));
+  listTables = (schema?: string) => this.rows((db) => db.unsafe(this.dialect.listTables, [schema ?? null]));
 
   describeTable(table: string) {
     const [schema, name] = splitTable(table);
-    return this.run((db) => db.unsafe(this.dialect.describeTable, [schema ?? null, name]));
+    return this.rows((db) => db.unsafe(this.dialect.describeTable, [schema ?? null, name]));
   }
 
   async close() {
     await this.sql?.close();
   }
 
-  private async run(fn: (db: SQL) => Promise<Rows>): Promise<QueryResult> {
+  // shortcut: busca tudo e corta em maxRows; Bun.SQL não lê em partes, usar DECLARE CURSOR (só Postgres) se aparecer consulta enorme.
+  private rows = async (fn: (db: SQL) => Promise<Rows>): Promise<QueryResult> => {
+    const rows = await this.run(fn);
+    return { columns: columnsOf(rows), rows: [...rows].slice(0, this.config.options.maxRows) };
+  };
+
+  private async run<T>(fn: (db: SQL) => Promise<T>): Promise<T> {
     const { adapter, host, port, database, username, password, pool, options } = this.config;
-    const { readOnly, timeoutMs, maxRows } = options;
+    const { readOnly, timeoutMs } = options;
     try {
       this.sql ??= new SQL({ adapter, hostname: host, port, database, username, password, max: pool.max, connectionTimeout: Math.ceil(timeoutMs / 1000) });
       const db = await this.sql.reserve();
       try {
         for (const stmt of this.dialect.start(readOnly, timeoutMs)) await db.unsafe(stmt);
-        const rows = await fn(db);
+        const result = await fn(db);
         await db.unsafe(readOnly ? 'rollback' : 'commit');
-        // shortcut: busca tudo e corta em maxRows; Bun.SQL não lê em partes, usar DECLARE CURSOR (só Postgres) se aparecer consulta enorme.
-        return { columns: columnsOf(rows), rows: [...rows].slice(0, maxRows) };
+        return result;
       } catch (e) {
         await db.unsafe('rollback').catch(() => {});
         throw e;

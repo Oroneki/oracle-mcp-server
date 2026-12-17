@@ -1,5 +1,8 @@
-import type { Connection } from '../domain/connection.ts';
-import { assertReadOnly } from '../domain/read-only.ts';
+import { log } from '../../shared/logger.ts';
+import type { Connection, ConnectionInfo } from '../domain/connection.ts';
+import { costWarnings } from '../domain/cost.ts';
+import type { CostConfirmation, QueryResult } from '../domain/query.ts';
+import { assertReadOnly, stripSql } from '../domain/read-only.ts';
 import type { DatabasePort } from '../ports/database.port.ts';
 
 export class DatabaseService {
@@ -9,10 +12,28 @@ export class DatabaseService {
 
   list = () => [...this.connections.values()].map((c) => c.info);
 
-  async query(name: string, sql: string) {
+  /** Custo estimado alto e sem `confirmed`: não executa, devolve os avisos para o usuário decidir. */
+  async query(name: string, sql: string, confirmed = false): Promise<QueryResult | CostConfirmation> {
     const { info, db } = this.get(name);
     if (info.readOnly) assertReadOnly(sql);
+    if (!confirmed) {
+      const confirm = await this.estimate(info, db, sql);
+      if (confirm.length) return { confirm };
+    }
     return db.query(sql);
+  }
+
+  /** EXPLAIN antes de executar; se o banco não deixar estimar, a consulta segue sem pedir confirmação. */
+  private async estimate(info: ConnectionInfo, db: DatabasePort, sql: string) {
+    if (!info.confirmRows || !/^(select|with)\b/i.test(stripSql(sql))) return [];
+    try {
+      const warnings = costWarnings(await db.explain(sql), info.confirmRows);
+      if (warnings.length) log.warn('consulta custosa', { connection: info.name, warnings });
+      return warnings;
+    } catch (e) {
+      log.debug('explain falhou', { connection: info.name, error: (e as Error).message });
+      return [];
+    }
   }
 
   listTables = async (name: string, schema?: string) => this.get(name).db.listTables(schema);

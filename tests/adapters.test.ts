@@ -1,3 +1,4 @@
+import { pgPlanSteps } from '../src/adapters/outbound/sql/sql.dialects.ts';
 import { expect, test } from 'bun:test';
 import { ClickHouseAdapter } from '../src/adapters/outbound/clickhouse/clickhouse.adapter.ts';
 import { OracleAdapter } from '../src/adapters/outbound/oracle/oracle.adapter.ts';
@@ -38,4 +39,12 @@ test('columnsOf usa os metadados do Bun.SQL e cai para as chaves da 1ª linha', 
   const { columnsOf } = await import('../src/adapters/outbound/sql/sql.adapter.ts');
   expect(columnsOf(Object.assign([], { columns: [{ name: 'id' }, { name: 'nome' }] }))).toEqual(['id', 'nome']);
   expect(columnsOf([{ a: 1, b: 2 }])).toEqual(['a', 'b']);
+});
+
+test('pgPlanSteps percorre o plano e marca Seq Scan', () => {
+  const plan = { 'Node Type': 'Hash Join', 'Plan Rows': 10, Plans: [
+    { 'Node Type': 'Seq Scan', 'Relation Name': 'notas', Schema: 'app', 'Plan Rows': 900 },
+    { 'Node Type': 'Hash', 'Plan Rows': 5, Plans: [{ 'Node Type': 'Index Scan', 'Relation Name': 'uf', Schema: 'app', 'Plan Rows': 5 }] },
+  ] };
+  expect(pgPlanSteps(plan)).toEqual([{ table: 'app.notas', rows: 900, fullScan: true }, { table: 'app.uf', rows: 5, fullScan: false }]);
 });

@@ -10,6 +10,7 @@ export interface ResolvedConnection {
   missing: string[]; // nomes das envs ausentes, nunca valores
   options: QueryOptions;
   pool: { min: number; max: number };
+  confirmRows: number;
 }
 
 /** Junta conexão + defaults e busca as credenciais em `secret` (env hoje, secret manager amanhã). */
@@ -23,6 +24,7 @@ export function resolveConnections({ defaults: d, connections }: ConnectionsFile
       name, config, user, password, missing,
       options: { maxRows: config.maxRows ?? d.maxRows, timeoutMs: config.queryTimeoutMs ?? d.queryTimeoutMs, readOnly: config.readOnly ?? d.readOnly },
       pool: { min: config.poolMin ?? d.poolMin, max: config.poolMax ?? d.poolMax },
+      confirmRows: config.confirmRows ?? d.confirmRows,
     };
   });
 }

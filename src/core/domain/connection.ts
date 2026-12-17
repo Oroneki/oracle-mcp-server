@@ -5,6 +5,7 @@ export interface ConnectionInfo {
   type: string;
   readOnly: boolean;
   missing: string[]; // envs de credencial ausentes
+  confirmRows: number; // EXPLAIN prévio pede confirmação a partir disso; 0 desliga
 }
 
 export interface Connection {
