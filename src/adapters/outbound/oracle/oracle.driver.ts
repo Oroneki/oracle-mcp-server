@@ -1,28 +1,43 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import oracledb from 'oracledb';
 
+const embedded = Bun.embeddedFiles as File[]; // vazio em `bun run`
+const nodeBinary = embedded.filter((f) => /^oracledb-.*\.node$/.test(f.name));
+const instantClient = embedded.filter((f) => /\.dll$|_LICENSE$/i.test(f.name));
+
 /**
- * Thick (Instant Client em `libDir`) ou Thin. Chamar uma vez, antes da 1ª conexão: depois dela o modo não muda.
+ * Thick ou Thin, uma vez, antes da 1ª conexão: depois dela o modo não muda.
  * Thick aceita verificadores de senha antigos (10G, NJS-116 no Thin) e bancos anteriores ao 12.1.
+ * Instant Client: ORACLE_LIB_DIR, senão o embutido no .exe (build com BUILD_INSTANT_CLIENT_DIR), senão Thin.
  */
 export async function initOracleDriver(libDir?: string) {
-  if (libDir) oracledb.initOracleClient({ libDir, binaryDir: await extractEmbeddedBinary() });
-  return oracledb.thin ? { mode: 'thin' as const } : { mode: 'thick' as const, client: oracledb.oracleClientVersionString };
+  const source = libDir ? 'ORACLE_LIB_DIR' : instantClient.length ? 'embutido' : undefined;
+  libDir ??= instantClient.length ? await extract(instantClient, `instantclient-${fingerprint(instantClient)}`) : undefined;
+  if (libDir) oracledb.initOracleClient({ libDir, binaryDir: nodeBinary.length ? await extract(nodeBinary, 'node') : undefined });
+  return oracledb.thin ? { mode: 'thin' as const } : { mode: 'thick' as const, client: oracledb.oracleClientVersionString, source, libDir };
 }
 
-/** No .exe o oracledb-*.node vem embutido (ver script build); o oracledb só carrega do disco, então vai para uma pasta de cache. */
-async function extractEmbeddedBinary(): Promise<string | undefined> {
-  const blob = Bun.embeddedFiles.find((f) => /^oracledb-.*\.node$/.test((f as File).name)) as File | undefined;
-  if (!blob) return undefined; // bun run: o oracledb acha o binário em node_modules
-  const dir = join(tmpdir(), 'sefaz-db-mcp');
-  const path = join(dir, blob.name); // o nome traz a versão do oracledb: versões diferentes não se sobrescrevem
-  const disk = Bun.file(path);
-  // mesmo tamanho = já extraído; outro processo pode estar com a DLL carregada e o Windows não deixa sobrescrever
-  if (!(await disk.exists()) || disk.size !== blob.size) {
-    mkdirSync(dir, { recursive: true });
-    await Bun.write(path, blob);
+const fingerprint = (files: File[]) => Bun.hash(files.map((f) => `${f.name}:${f.size}`).join()).toString(36);
+
+/** O oracledb e o Instant Client só carregam do disco: extrai para %TEMP%\sefaz-db-mcp\<sub>, uma vez por versão. */
+async function extract(files: File[], sub: string) {
+  const dir = join(tmpdir(), 'sefaz-db-mcp', sub);
+  mkdirSync(dir, { recursive: true });
+  for (const f of files) {
+    const path = join(dir, f.name);
+    const disk = Bun.file(path);
+    if ((await disk.exists()) && disk.size === f.size) continue; // já extraído (e talvez carregado por outro processo)
+    // grava ao lado e renomeia: outro processo nunca carrega uma DLL pela metade
+    const tmp = `${path}.${process.pid}.tmp`;
+    await Bun.write(tmp, f);
+    try {
+      renameSync(tmp, path);
+    } catch (e) {
+      rmSync(tmp, { force: true });
+      if (Bun.file(path).size !== f.size) throw e; // outro processo extraiu ao mesmo tempo: o arquivo dele serve
+    }
   }
   return dir;
 }

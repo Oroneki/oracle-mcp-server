@@ -31,6 +31,7 @@ Banco de tipo novo: crie `adapters/outbound/<banco>/` implementando `DatabasePor
 bun install
 bun test
 bun run build      # gera dist/sefaz-db-mcp.exe (arquivo único, já com o binário Thick do oracledb dentro)
+BUILD_INSTANT_CLIENT_DIR=C:\oracle\instantclient_19_27 bun run build   # idem, com o Instant Client embutido (~217 MB)
 bun run ping       # SELECT 1 em cada conexão do connections.json, com o mesmo startup do servidor
 ```
 
@@ -40,18 +41,30 @@ bun run ping       # SELECT 1 em cada conexão do connections.json, com o mesmo 
 
 ## Oracle: modo Thin ou Thick
 
-Sem configuração o driver roda em **Thin**: puro JavaScript, sem instalar nada. Ele não conecta em bancos antigos: senha com verificador 10G (`NJS-116: password verifier type 0x939 is not supported`) ou versão anterior à 12.1. Para esses casos, use o modo **Thick**, que passa pelo Oracle Instant Client. Nesta configuração, cent e centhomo precisam do Thick.
+Sem Instant Client o driver roda em **Thin**: puro JavaScript, sem instalar nada. Ele não conecta em bancos antigos: senha com verificador 10G (`NJS-116: password verifier type 0x939 is not supported`) ou versão anterior à 12.1. Para esses casos existe o modo **Thick**, que passa pelo Oracle Instant Client. Nesta configuração, cent e centhomo precisam do Thick.
 
-1. Baixe o **Instant Client Basic** ou **Basic Light** para Windows x64 em <https://www.oracle.com/database/technologies/instant-client/winx64-64-downloads.html>.
-   - Use a **19c** se algum banco for 11.2: o cliente 21 conecta só a partir do 12.1, e o 23 só a partir do 19.
+O Instant Client é procurado nesta ordem:
+
+1. **`ORACLE_LIB_DIR`**: pasta de um Instant Client descompactado na máquina (env de usuário do Windows, `.env` ou bloco `env` do cliente MCP).
+2. **Embutido no `.exe`**: se o build foi feito com `BUILD_INSTANT_CLIENT_DIR`. Quem recebe o `.exe` não instala nada.
+3. Nenhum dos dois: Thin.
+
+### Gerar o `.exe` com o Instant Client embutido
+
+1. Baixe o **Instant Client Basic Light** para Windows x64 em <https://www.oracle.com/database/technologies/instant-client/winx64-64-downloads.html> e descompacte, ex.: `C:\oracle\instantclient_19_27`.
+   - Use a **19c**: o cliente 21 conecta só a partir do 12.1, e o 23 só a partir do 19. O cent, com verificador 10G, é de um banco antigo.
    - O Basic Light basta para mensagens em português e inglês.
-2. Descompacte numa pasta fixa, ex.: `C:\oracle\instantclient_19_27`. Não precisa de instalador nem de mexer no `PATH`.
-3. O Instant Client precisa do Visual C++ Redistributable 2017 ou mais novo (x64). Quase sempre ele já está instalado. Se não estiver, o erro é `DPI-1047`.
-4. Aponte `ORACLE_LIB_DIR` para essa pasta, na env de usuário do Windows, no `.env` ou no bloco `env` do cliente MCP.
+2. `BUILD_INSTANT_CLIENT_DIR=C:\oracle\instantclient_19_27 bun run build`. Entram só as DLLs e a licença: cerca de 85 MB a mais, `.exe` com cerca de 217 MB.
 
-O modo vale para todas as conexões Oracle do processo (é limitação do oracledb), e o Thick também conecta nos bancos novos. O startup registra o modo no log: `"msg":"driver oracle","mode":"thick","client":"19.27.0.0.0"`. Se `ORACLE_LIB_DIR` estiver definida mas o Instant Client não carregar, o erro vai para o log e o servidor segue em Thin, então os outros bancos continuam funcionando.
+No primeiro uso, o `.exe` extrai o Instant Client e o binário nativo do oracledb para `%TEMP%\sefaz-db-mcp\`, uma pasta por versão (são uns 83 MB). Isso acontece porque as DLLs só carregam do disco. Nas execuções seguintes ele reaproveita os arquivos. Dois processos subindo ao mesmo tempo não se atrapalham.
 
-O binário nativo do oracledb (`oracledb-*-win32-x64.node`) vai dentro do `.exe`. No primeiro uso do Thick ele é extraído para `%TEMP%\sefaz-db-mcp\`, porque o oracledb só carrega esse arquivo do disco. O Instant Client não vai dentro do `.exe`.
+O Instant Client precisa do Visual C++ Redistributable 2017 ou mais novo (x64). Quase sempre ele já está instalado. Se não estiver, o erro é `DPI-1047`.
+
+### Comportamento
+
+- O modo vale para todas as conexões Oracle do processo (é limitação do oracledb), e o Thick também conecta nos bancos novos.
+- O startup registra o modo e a origem do Instant Client no log, ex.: `"msg":"driver oracle","mode":"thick","client":"19.27.0.0.0","source":"embutido"`.
+- Se o Instant Client não carregar, o erro vai para o log e o servidor segue em Thin, então os outros bancos continuam funcionando.
 
 ## Cliente MCP
 
@@ -110,7 +123,7 @@ Nada de host, porta, usuário ou limite fica fixo: o `connections.example.json` 
 | Padrões | `MCP_DEFAULT_MAXROWS`, `_QUERYTIMEOUTMS`, `_READONLY`, `_POOLMIN`, `_POOLMAX` (sem env: 1000, 30000, true, 0, 4) |
 | Sobrescrever um campo de uma conexão | `MCP_<CONEXAO>_<CAMPO>`, ex.: `MCP_DATALAKE_MAXROWS=5000` |
 | Arquivo `.env` | `MCP_ENV_FILE`; senão `.env` ao lado do `.exe`. Aceita `${VAR}` (do próprio arquivo ou do ambiente; aspas simples = literal). Prioridade: processo > envs de usuário do Windows > `.env` |
-| Oracle Thick | `ORACLE_LIB_DIR`: pasta do Instant Client; sem ela, Thin (ver acima) |
+| Oracle Thick | `ORACLE_LIB_DIR`: pasta do Instant Client; senão o embutido no `.exe`; senão Thin (ver acima). No build: `BUILD_INSTANT_CLIENT_DIR` |
 | Log | `MCP_LOG_LEVEL` (debug, info, warn, error), `MCP_LOG_FILE`, `MCP_LOG_SQL=false` para não gravar o SQL |
 
 ## Segurança
