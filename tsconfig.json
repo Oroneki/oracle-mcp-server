@@ -14,5 +14,5 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["bun"]
   },
-  "include": ["src", "tests"]
+  "include": ["scripts", "src", "tests"]
 }

@@ -19,5 +19,5 @@ export async function loadConfig(app: { name: string; version: string }) {
     if (c.missing.length) log.warn('conexão indisponível', { connection: c.name, type: c.config.type, missing: c.missing });
     else log.info('conexão pronta', { connection: c.name, type: c.config.type, readOnly: c.options.readOnly });
   }
-  return { resolved, logSql: env.MCP_LOG_SQL !== 'false' };
+  return { resolved, logSql: env.MCP_LOG_SQL !== 'false', oracleLibDir: env.ORACLE_LIB_DIR };
 }

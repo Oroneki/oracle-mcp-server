@@ -6,7 +6,7 @@
 - [x] Exemplos de configuração do cliente MCP (Claude Code, Claude Desktop) no README.
 
 ## Validar na máquina da SEFAZ
-- [ ] Rodar contra os bancos reais: Oracle (versão ≥ 12.1? exige criptografia nativa? Se sim, o modo Thin não serve), ClickHouse, Citsmart (Postgres) e Redmine (MySQL).
+- [ ] Rodar contra os bancos reais (`bun run ping`): Oracle (cent e centhomo exigem Thick, `ORACLE_LIB_DIR`), ClickHouse, Citsmart (Postgres) e Redmine (MySQL).
 - [ ] Conferir se o perfil do usuário ClickHouse aceita `readonly=2` e `max_result_rows`. Um perfil `readonly=1` recusa a alteração desses settings.
 - [ ] Conferir a leitura de envs de usuário com acento no registro.
 
