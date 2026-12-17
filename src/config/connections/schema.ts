@@ -14,7 +14,7 @@ const common = {
   readOnly: bool().optional(),
   poolMin: count().optional(),
   poolMax: count().optional(),
-  warnRows: count().optional(),
+  confirmRows: count().optional(),
 };
 const sqlServer = { host: z.string(), port: count().optional(), database: z.string(), ...common };
 
@@ -32,7 +32,7 @@ export const DefaultsSchema = z.object({
   readOnly: bool().default(true), // seguro sem config: esquecer o .env nunca libera escrita
   poolMin: count().default(0), // 0: só abre conexão quando alguém usa
   poolMax: count().default(4),
-  warnRows: count().default(100_000), // EXPLAIN prévio avisa acima disso; 0 desliga
+  confirmRows: count().default(100_000), // EXPLAIN prévio pede confirmação a partir disso; 0 desliga
 }).strict();
 
 export const ConnectionsFileSchema = z.object({

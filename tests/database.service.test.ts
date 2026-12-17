@@ -6,7 +6,7 @@ import { DatabaseService } from '../src/core/services/database.service.ts';
 const result = { columns: [], rows: [] };
 const plan = [{ table: 'app.notas', rows: 500_000, fullScan: true }, { table: 'app.uf', rows: 27, fullScan: false }];
 const fake = { query: async (sql: string) => ({ columns: ['sql'], rows: [{ sql }] }), explain: async () => plan, listTables: async () => result, describeTable: async () => result, close: async () => {} };
-const info = (name: string, readOnly = true, missing: string[] = [], warnRows = 0) => ({ name, type: 'fake', readOnly, missing, warnRows });
+const info = (name: string, readOnly = true, missing: string[] = [], confirmRows = 0) => ({ name, type: 'fake', readOnly, missing, confirmRows });
 
 test('service roteia pela conexão e cria o adapter uma vez só', async () => {
   let created = 0;
@@ -14,7 +14,7 @@ test('service roteia pela conexão e cria o adapter uma vez só', async () => {
     ['ok', { info: info('ok'), create: () => (created++, fake) }],
     ['semsenha', { info: info('semsenha', true, ['X_PWD']), create: () => fake }],
   ]));
-  expect((await svc.query('ok', 'select 1')).rows).toEqual([{ sql: 'select 1' }]);
+  expect(await svc.query('ok', 'select 1')).toMatchObject({ rows: [{ sql: 'select 1' }] });
   await svc.listTables('ok');
   expect(created).toBe(1);
   expect(svc.query('semsenha', 'select 1')).rejects.toThrow('X_PWD');
@@ -24,7 +24,7 @@ test('service roteia pela conexão e cria o adapter uma vez só', async () => {
 test('conexão somente leitura barra escrita; readOnly=false deixa passar', async () => {
   const svc = new DatabaseService(new Map([['ro', { info: info('ro'), create: () => fake }], ['rw', { info: info('rw', false), create: () => fake }]]));
   expect(svc.query('ro', 'delete from t')).rejects.toThrow('somente leitura');
-  expect((await svc.query('rw', 'delete from t')).rows).toEqual([{ sql: 'delete from t' }]);
+  expect(await svc.query('rw', 'delete from t')).toMatchObject({ rows: [{ sql: 'delete from t' }] });
 });
 
 test('assertReadOnly', () => {
@@ -34,18 +34,22 @@ test('assertReadOnly', () => {
     expect(() => assertReadOnly(bad)).toThrow();
 });
 
-test('EXPLAIN prévio avisa leitura grande sem bloquear; falha do explain não atrapalha', async () => {
+test('custo alto não executa sem confirmação; com confirmação executa; explain falho não bloqueia', async () => {
+  let ran = 0;
+  const counting = { ...fake, query: async (sql: string) => (ran++, fake.query(sql)) };
   const svc = new DatabaseService(new Map([
-    ['w', { info: info('w', true, [], 100_000), create: () => fake }],
-    ['off', { info: info('off'), create: () => fake }],
-    ['erro', { info: info('erro', true, [], 1), create: () => ({ ...fake, explain: async () => { throw new Error('sem PLAN_TABLE'); } }) }],
+    ['w', { info: info('w', true, [], 100_000), create: () => counting }],
+    ['off', { info: info('off'), create: () => counting }],
+    ['erro', { info: info('erro', true, [], 1), create: () => ({ ...counting, explain: async () => { throw new Error('sem PLAN_TABLE'); } }) }],
   ]));
-  const r = await svc.query('w', '/* x */ select * from app.notas');
-  expect(r.warnings).toEqual(['Leitura completa de app.notas sem índice: ~500.000 linhas. Filtre por coluna indexada ou restrinja a consulta.']);
-  expect(r.rows).toEqual([{ sql: '/* x */ select * from app.notas' }]);
-  expect((await svc.query('w', 'show tables')).warnings).toBeUndefined(); // só SELECT/WITH passam pelo explain
-  expect((await svc.query('off', 'select 1')).warnings).toBeUndefined();
-  expect((await svc.query('erro', 'select 1')).warnings).toBeUndefined();
+  expect(await svc.query('w', '/* x */ select * from app.notas')).toEqual({
+    confirm: ['Leitura completa de app.notas sem índice: ~500.000 linhas. Filtre por coluna indexada ou restrinja a consulta.'],
+  });
+  expect(ran).toBe(0);
+  expect(await svc.query('w', 'select * from app.notas', true)).toMatchObject({ rows: [{ sql: 'select * from app.notas' }] });
+  for (const [conn, sql] of [['w', 'show tables'], ['off', 'select 1'], ['erro', 'select 1']] as const)
+    expect(await svc.query(conn, sql)).toHaveProperty('rows'); // só SELECT/WITH, limite 0 desliga, explain falho segue
+  expect(ran).toBe(4);
 });
 
 test('costWarnings: limite, índice e duplicatas', () => {
