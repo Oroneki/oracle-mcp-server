@@ -1,16 +1,12 @@
 {
-  "defaults": { "userEnv": "ORACLE_USERNAME" },
+  "$schema": "./connections.schema.json",
+  "defaults": { "userEnv": "DB_USER" },
   "connections": {
-    "arma":           { "type": "oracle", "connectString": "${ORACLE_ARMA_CONNECT_STRING}", "passwordEnv": "ORACLE_ARMA_PWD" },
-    "armahomo":       { "type": "oracle", "connectString": "${ORACLE_ARMAHOMO_CONNECT_STRING}", "passwordEnv": "ORACLE_ARMAHOMO_PWD" },
-    "armadev":        { "type": "oracle", "connectString": "${ORACLE_ARMADEV_CONNECT_STRING}", "passwordEnv": "ORACLE_ARMADEV_PWD" },
-    "armahomoantigo": { "type": "oracle", "connectString": "${ORACLE_ARMAHOMOANTIGO_CONNECT_STRING}", "passwordEnv": "ORACLE_ARMAHOMOANTIGO_PWD" },
-    "cent":           { "type": "oracle", "connectString": "${ORACLE_CENT_CONNECT_STRING}", "passwordEnv": "ORACLE_CENT_PWD" },
-    "centhomo":       { "type": "oracle", "connectString": "${ORACLE_CENTHOMO_CONNECT_STRING}", "passwordEnv": "ORACLE_CENTHOMO_PWD" },
-    "viva":           { "type": "oracle", "connectString": "${ORACLE_VIVA_CONNECT_STRING}", "passwordEnv": "ORACLE_VIVA_PWD" },
-    "datalake":       { "type": "oracle", "connectString": "${ORACLE_DATALAKE_CONNECT_STRING}", "passwordEnv": "ORACLE_DATALAKE_PWD" },
+    "oracle_prod":    { "type": "oracle", "connectString": "${ORACLE_PROD_CONNECT_STRING}", "passwordEnv": "ORACLE_PROD_PWD" },
+    "oracle_homolog": { "type": "oracle", "connectString": "${ORACLE_HOMOLOG_CONNECT_STRING}", "passwordEnv": "ORACLE_HOMOLOG_PWD" },
+    "oracle_legado":  { "type": "oracle", "connectString": "${ORACLE_LEGADO_CONNECT_STRING}", "passwordEnv": "ORACLE_LEGADO_PWD" },
     "clickhouse":     { "type": "clickhouse", "url": "${CLICKHOUSE_URL}", "userEnv": "CLICKHOUSE_USER", "passwordEnv": "CLICKHOUSE_PWD" },
-    "citsmart":       { "type": "postgres", "host": "${CITSMART_POSTGRES_DB_IP}", "port": "${CITSMART_POSTGRES_DB_PORT}", "database": "${CITSMART_POSTGRES_DB_DATABASE}", "userEnv": "CITSMART_POSTGRES_DB_USER", "passwordEnv": "CITSMART_POSTGRES_DB_PASSWORD" },
-    "redmine":        { "type": "mysql", "host": "${REDMINE_MYSQL_DB_HOST}", "port": "${REDMINE_MYSQL_DB_PORT}", "database": "${REDMINE_MYSQL_DB_DATABASE}", "userEnv": "REDMINE_MYSQL_DB_USER", "passwordEnv": "REDMINE_MYSQL_DB_PASSWORD" }
+    "postgres":       { "type": "postgres", "host": "${PG_HOST}", "port": "${PG_PORT}", "database": "${PG_DATABASE}", "userEnv": "PG_USER", "passwordEnv": "PG_PWD" },
+    "mysql":          { "type": "mysql", "host": "${MYSQL_HOST}", "port": "${MYSQL_PORT}", "database": "${MYSQL_DATABASE}", "userEnv": "MYSQL_USER", "passwordEnv": "MYSQL_PWD" }
   }
 }

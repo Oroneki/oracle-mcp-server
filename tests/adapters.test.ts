@@ -14,7 +14,7 @@ test('redact troca segredos por ***', () => {
 });
 
 test('splitTable separa schema.tabela', () => {
-  expect(splitTable('ARMA.PESSOA')).toEqual(['ARMA', 'PESSOA']);
+  expect(splitTable('VENDAS.PESSOA')).toEqual(['VENDAS', 'PESSOA']);
   expect(splitTable('pessoa')).toEqual([undefined, 'pessoa']);
 });
 

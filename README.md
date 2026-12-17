@@ -1,4 +1,4 @@
-# sefaz-db-mcp
+# db-mcp
 
 Servidor MCP (stdio) único para os diversos bancos de dados (Oracle, ClickHouse, Postgres, MySQL), em Bun, com arquitetura hexagonal e distribuído como um `.exe` único.
 
@@ -30,7 +30,7 @@ Banco de tipo novo: crie `adapters/outbound/<banco>/` implementando `DatabasePor
 ```sh
 bun install
 bun test
-bun run build      # gera dist/sefaz-db-mcp.exe (arquivo único, já com o binário Thick do oracledb dentro)
+bun run build      # gera dist/db-mcp.exe (arquivo único, já com o binário Thick do oracledb dentro)
 BUILD_INSTANT_CLIENT_DIR=C:\oracle\instantclient_19_27 bun run build   # idem, com o Instant Client embutido (~217 MB)
 bun run ping       # SELECT 1 em cada conexão do connections.json, com o mesmo startup do servidor
 ```
@@ -41,7 +41,7 @@ bun run ping       # SELECT 1 em cada conexão do connections.json, com o mesmo 
 
 ## Oracle: modo Thin ou Thick
 
-Sem Instant Client o driver roda em **Thin**: puro JavaScript, sem instalar nada. Ele não conecta em bancos antigos: senha com verificador 10G (`NJS-116: password verifier type 0x939 is not supported`) ou versão anterior à 12.1. Para esses casos existe o modo **Thick**, que passa pelo Oracle Instant Client. Nesta configuração, cent e centhomo precisam do Thick.
+Sem Instant Client o driver roda em **Thin**: puro JavaScript, sem instalar nada. Ele não conecta em bancos antigos: senha com verificador 10G (`NJS-116: password verifier type 0x939 is not supported`) ou versão anterior à 12.1. Para esses casos existe o modo **Thick**, que passa pelo Oracle Instant Client.
 
 O Instant Client é procurado nesta ordem:
 
@@ -52,11 +52,11 @@ O Instant Client é procurado nesta ordem:
 ### Gerar o `.exe` com o Instant Client embutido
 
 1. Baixe o **Instant Client Basic Light** para Windows x64 em <https://www.oracle.com/database/technologies/instant-client/winx64-64-downloads.html> e descompacte, ex.: `C:\oracle\instantclient_19_27`.
-   - Use a **19c**: o cliente 21 conecta só a partir do 12.1, e o 23 só a partir do 19. O cent, com verificador 10G, é de um banco antigo.
+   - Use a **19c**: o cliente 21 conecta só a partir do 12.1, e o 23 só a partir do 19. Senha com verificador 10G costuma indicar banco 10g/11g.
    - O Basic Light basta para mensagens em português e inglês.
 2. `BUILD_INSTANT_CLIENT_DIR=C:\oracle\instantclient_19_27 bun run build`. Entram só as DLLs e a licença: cerca de 85 MB a mais, `.exe` com cerca de 217 MB.
 
-No primeiro uso, o `.exe` extrai o Instant Client e o binário nativo do oracledb para `%TEMP%\sefaz-db-mcp\`, uma pasta por versão (são uns 83 MB). Isso acontece porque as DLLs só carregam do disco. Nas execuções seguintes ele reaproveita os arquivos. Dois processos subindo ao mesmo tempo não se atrapalham.
+No primeiro uso, o `.exe` extrai o Instant Client e o binário nativo do oracledb para `%TEMP%\db-mcp\`, uma pasta por versão (são uns 83 MB). Isso acontece porque as DLLs só carregam do disco. Nas execuções seguintes ele reaproveita os arquivos. Dois processos subindo ao mesmo tempo não se atrapalham.
 
 O Instant Client precisa do Visual C++ Redistributable 2017 ou mais novo (x64). Quase sempre ele já está instalado. Se não estiver, o erro é `DPI-1047`.
 
@@ -73,10 +73,10 @@ As envs podem vir de três lugares: do `.env` ao lado do `.exe`, das envs de usu
 **Claude Code** (vale para todos os projetos do usuário):
 
 ```powershell
-claude mcp add sefaz-db --scope user -- C:\sefaz-db-mcp\sefaz-db-mcp.exe
+claude mcp add db --scope user -- C:\db-mcp\db-mcp.exe
 
 # com envs passadas pelo cliente:
-claude mcp add sefaz-db --scope user -e MCP_ENV_FILE=C:/sefaz-db-mcp/.env -e MCP_LOG_FILE=C:/sefaz-db-mcp/logs/mcp.log -- C:\sefaz-db-mcp\sefaz-db-mcp.exe
+claude mcp add db --scope user -e MCP_ENV_FILE=C:/db-mcp/.env -e MCP_LOG_FILE=C:/db-mcp/logs/mcp.log -- C:\db-mcp\db-mcp.exe
 ```
 
 Ou, só para um projeto, um `.mcp.json` na raiz dele:
@@ -84,9 +84,9 @@ Ou, só para um projeto, um `.mcp.json` na raiz dele:
 ```json
 {
   "mcpServers": {
-    "sefaz-db": {
-      "command": "C:/sefaz-db-mcp/sefaz-db-mcp.exe",
-      "env": { "MCP_ENV_FILE": "C:/sefaz-db-mcp/.env" }
+    "db": {
+      "command": "C:/db-mcp/db-mcp.exe",
+      "env": { "MCP_ENV_FILE": "C:/db-mcp/.env" }
     }
   }
 }
@@ -97,11 +97,11 @@ Ou, só para um projeto, um `.mcp.json` na raiz dele:
 ```json
 {
   "mcpServers": {
-    "sefaz-db": {
-      "command": "C:/sefaz-db-mcp/sefaz-db-mcp.exe",
+    "db": {
+      "command": "C:/db-mcp/db-mcp.exe",
       "env": {
-        "MCP_ENV_FILE": "C:/sefaz-db-mcp/.env",
-        "MCP_LOG_FILE": "C:/sefaz-db-mcp/logs/mcp.log"
+        "MCP_ENV_FILE": "C:/db-mcp/.env",
+        "MCP_LOG_FILE": "C:/db-mcp/logs/mcp.log"
       }
     }
   }
@@ -121,7 +121,7 @@ Nada de host, porta, usuário ou limite fica fixo: o `connections.example.json` 
 | Valores do arquivo | `${VAR}` em qualquer texto; env ausente encerra o startup com o nome dela |
 | Credenciais | `passwordEnv` e `userEnv` por conexão; `defaults.userEnv` como padrão; `user` literal vence |
 | Padrões | `MCP_DEFAULT_MAXROWS`, `_QUERYTIMEOUTMS`, `_READONLY`, `_POOLMIN`, `_POOLMAX`, `_CONFIRMROWS` (sem env: 1000, 30000, true, 0, 4, 100000) |
-| Sobrescrever um campo de uma conexão | `MCP_<CONEXAO>_<CAMPO>`, ex.: `MCP_DATALAKE_MAXROWS=5000` |
+| Sobrescrever um campo de uma conexão | `MCP_<CONEXAO>_<CAMPO>`, ex.: `MCP_ORACLE_PROD_MAXROWS=5000` |
 | Arquivo `.env` | `MCP_ENV_FILE`; senão `.env` ao lado do `.exe`. Aceita `${VAR}` (do próprio arquivo ou do ambiente; aspas simples = literal). Prioridade: processo > envs de usuário do Windows > `.env` |
 | Oracle Thick | `ORACLE_LIB_DIR`: pasta do Instant Client; senão o embutido no `.exe`; senão Thin (ver acima). No build: `BUILD_INSTANT_CLIENT_DIR` |
 | Log | `MCP_LOG_LEVEL` (debug, info, warn, error), `MCP_LOG_FILE`, `MCP_LOG_SQL=false` para não gravar o SQL |

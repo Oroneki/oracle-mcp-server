@@ -21,9 +21,9 @@ export async function initOracleDriver(libDir?: string) {
 
 const fingerprint = (files: File[]) => Bun.hash(files.map((f) => `${f.name}:${f.size}`).join()).toString(36);
 
-/** O oracledb e o Instant Client só carregam do disco: extrai para %TEMP%\sefaz-db-mcp\<sub>, uma vez por versão. */
+/** O oracledb e o Instant Client só carregam do disco: extrai para %TEMP%\db-mcp\<sub>, uma vez por versão. */
 async function extract(files: File[], sub: string) {
-  const dir = join(tmpdir(), 'sefaz-db-mcp', sub);
+  const dir = join(tmpdir(), 'db-mcp', sub);
   mkdirSync(dir, { recursive: true });
   for (const f of files) {
     const path = join(dir, f.name);
