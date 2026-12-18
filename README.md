@@ -108,7 +108,39 @@ Ou, só para um projeto, um `.mcp.json` na raiz dele:
 }
 ```
 
-Use `/` nos caminhos dentro do JSON (ou `\\`). Depois de mudar a config, reinicie o cliente. Para conferir, peça "lista as conexões" (tool `list_connections`).
+Use `/` nos caminhos dentro do JSON (ou `\\`). Depois de mudar a configuração do Claude Code ou Claude Desktop, reinicie o cliente.
+
+**OpenCode (v2)**: depois de preparar o `.exe`, o `connections.json` e o `.env` conforme a seção [Uso](#uso), registre o servidor local (stdio) pelo PowerShell. Substitua o caminho pelo caminho absoluto do seu executável:
+
+```powershell
+opencode mcp add db --global -- "C:\db-mcp\db-mcp.exe"
+```
+
+Para registrar apenas no projeto atual, execute na raiz dele e omita `--global`.
+
+Se preferir configurar manualmente, use o `opencode.jsonc` do projeto ou o arquivo global `~/.config/opencode/opencode.jsonc`. Se o arquivo já existir, adicione `db` a `mcp.servers`, preservando as outras entradas:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "db": {
+        "type": "local",
+        "command": ["C:/db-mcp/db-mcp.exe"],
+        "environment": {
+          "MCP_ENV_FILE": "C:/db-mcp/.env",
+          "MCP_CONNECTIONS_FILE": "C:/db-mcp/connections.json"
+        }
+      }
+    }
+  }
+}
+```
+
+Se o `.env` estiver em outro diretório, adicione `"environment": { "MCP_ENV_FILE": "C:/outro-diretorio/.env" }` à entrada `db`. Confira se `db` aparece como `connected` com `opencode mcp list` ou pelo comando `/mcps` dentro do OpenCode. Veja também a [documentação de MCP do OpenCode](https://opencode.ai/docs/mcp-servers).
+
+Para conferir em qualquer cliente, peça "lista as conexões" (tool `list_connections`).
 
 ## Configuração
 
